@@ -18,6 +18,9 @@ mod fixtures;
 mod host;
 #[cfg(target_os = "android")]
 mod jni;
+pub mod settings;
+#[cfg(target_os = "android")]
+mod settings_jni;
 mod tokens;
 
 pub use host::{ImeHost, hints_allowed};

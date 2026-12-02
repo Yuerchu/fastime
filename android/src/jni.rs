@@ -23,17 +23,17 @@ use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jint, jlong, jstring};
 use crate::ImeHost;
 use crate::bridge;
 
-const ILLEGAL_STATE: &str = "java/lang/IllegalStateException";
-const ILLEGAL_ARGUMENT: &str = "java/lang/IllegalArgumentException";
-const IO: &str = "java/io/IOException";
+pub(crate) const ILLEGAL_STATE: &str = "java/lang/IllegalStateException";
+pub(crate) const ILLEGAL_ARGUMENT: &str = "java/lang/IllegalArgumentException";
+pub(crate) const IO: &str = "java/io/IOException";
 
 /// A Java exception to raise instead of returning.
-struct Fail {
+pub(crate) struct Fail {
     class: &'static str,
     message: String,
 }
 
-fn fail(class: &'static str, message: impl Into<String>) -> Fail {
+pub(crate) fn fail(class: &'static str, message: impl Into<String>) -> Fail {
     Fail {
         class,
         message: message.into(),
@@ -42,7 +42,7 @@ fn fail(class: &'static str, message: impl Into<String>) -> Fail {
 
 /// Runs `f`, turning an error into the exception it names and a panic into an
 /// `IllegalStateException`; either way the caller gets `fallback`.
-fn guard<T>(env: &mut JNIEnv, fallback: T, f: impl FnOnce(&mut JNIEnv) -> Result<T, Fail>) -> T {
+pub(crate) fn guard<T>(env: &mut JNIEnv, fallback: T, f: impl FnOnce(&mut JNIEnv) -> Result<T, Fail>) -> T {
     let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| f(&mut *env)));
     let failure = match outcome {
         Ok(Ok(v)) => return v,
@@ -73,13 +73,13 @@ fn host<'a>(handle: jlong) -> Result<&'a mut ImeHost, Fail> {
     Ok(unsafe { &mut *(handle as *mut ImeHost) })
 }
 
-fn string(env: &mut JNIEnv, s: &JString) -> Result<String, Fail> {
+pub(crate) fn string(env: &mut JNIEnv, s: &JString) -> Result<String, Fail> {
     env.get_string(s)
         .map(Into::into)
         .map_err(|e| fail(ILLEGAL_ARGUMENT, e.to_string()))
 }
 
-fn optional_string(env: &mut JNIEnv, s: &JString) -> Result<Option<String>, Fail> {
+pub(crate) fn optional_string(env: &mut JNIEnv, s: &JString) -> Result<Option<String>, Fail> {
     if s.is_null() {
         Ok(None)
     } else {
@@ -87,7 +87,7 @@ fn optional_string(env: &mut JNIEnv, s: &JString) -> Result<Option<String>, Fail
     }
 }
 
-fn json_out(env: &mut JNIEnv, value: &impl serde::Serialize) -> Result<jstring, Fail> {
+pub(crate) fn json_out(env: &mut JNIEnv, value: &impl serde::Serialize) -> Result<jstring, Fail> {
     let text = serde_json::to_string(value).map_err(|e| fail(ILLEGAL_STATE, e.to_string()))?;
     env.new_string(text)
         .map(|s| s.into_raw())
