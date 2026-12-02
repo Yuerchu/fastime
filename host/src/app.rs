@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use fastime_config::{HostConfig, ImeDirs};
 use fastime_host::data::{
-    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme,
-    load_config, load_hints, load_scorer, open_learner,
+    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme, load_config, load_hints,
+    load_scorer, open_learner,
 };
 use fastime_proto::{ClientKind, ClientMessage, ServerMessage, pipe_name};
 use fastime_session::{Router, RouterConfig};

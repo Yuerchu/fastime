@@ -86,11 +86,7 @@ pub fn constant_model() -> Vec<u8> {
 
     let mut graph = Vec::new();
     bytes(&mut graph, 1, &node(&["text_ids"], "text_f", "Cast", &[to]));
-    bytes(
-        &mut graph,
-        1,
-        &node(&["text_f", "divisor"], "logp", "Div", &[]),
-    );
+    bytes(&mut graph, 1, &node(&["text_f", "divisor"], "logp", "Div", &[]));
     string(&mut graph, 2, "fastime-lm-fixture");
     bytes(&mut graph, 5, &divisor);
     bytes(&mut graph, 11, &value_info("ctx_ids", INT64, ["B", "Lc"]));

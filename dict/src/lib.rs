@@ -13,8 +13,8 @@ pub mod syllable;
 
 pub use catalog::{Catalog, CatalogEntry, CatalogError, DictId};
 pub use format::{
-    DictError, DictFile, DictKind, DictWriter, Entry, Metadata, ToneMatch, ToneQuery, Upgrade,
-    WriterStats, pack_tones, tone_at, upgrade_in_place,
+    DictError, DictFile, DictKind, DictWriter, Entry, Metadata, ToneMatch, ToneQuery, Upgrade, WriterStats, pack_tones,
+    tone_at, upgrade_in_place,
 };
 pub use rime::{FileReport, FileSkip, ImportError, ImportOptions, ImportReport, SkipCounts};
 pub use set::{DictSet, Hit, LookupLimits, SourceId, SyllablePattern, UserWord};

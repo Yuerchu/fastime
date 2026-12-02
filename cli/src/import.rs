@@ -6,8 +6,7 @@ use std::time::{Duration, Instant};
 
 use fastime_config::ImeDirs;
 use fastime_dict::{
-    Catalog, CatalogEntry, DictFile, FileReport, ImportError, ImportOptions, ImportReport,
-    SyllableTable, rime,
+    Catalog, CatalogEntry, DictFile, FileReport, ImportError, ImportOptions, ImportReport, SyllableTable, rime,
 };
 
 use crate::Args;
@@ -40,8 +39,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let elapsed = started.elapsed();
 
-    let dict =
-        DictFile::open(&report.output).map_err(|e| format!("{}: {e}", report.output.display()))?;
+    let dict = DictFile::open(&report.output).map_err(|e| format!("{}: {e}", report.output.display()))?;
     let mut catalog = Catalog::load(&dicts_dir).map_err(|e| e.to_string())?;
     let mut entry = CatalogEntry::from_report(&report, dict.meta());
     if let Some(existing) = catalog.get(&entry.file) {
@@ -134,8 +132,5 @@ fn skip_detail(s: &fastime_dict::SkipCounts) -> String {
 }
 
 fn relative(path: &Path, root_dir: &Path) -> String {
-    path.strip_prefix(root_dir)
-        .unwrap_or(path)
-        .display()
-        .to_string()
+    path.strip_prefix(root_dir).unwrap_or(path).display().to_string()
 }

@@ -86,12 +86,7 @@ impl FileLearner {
             if keys.is_empty() || text.is_empty() {
                 return false;
             }
-            add(
-                choices
-                    .entry((keys.to_string(), text.to_string()))
-                    .or_default(),
-                count,
-            );
+            add(choices.entry((keys.to_string(), text.to_string())).or_default(), count);
             true
         })?;
 
@@ -106,12 +101,7 @@ impl FileLearner {
             if text.is_empty() || code.is_empty() {
                 return false;
             }
-            add(
-                words
-                    .entry((text.to_string(), code.to_string()))
-                    .or_default(),
-                weight,
-            );
+            add(words.entry((text.to_string(), code.to_string())).or_default(), weight);
             true
         })?;
 
@@ -170,12 +160,8 @@ impl FileLearner {
     /// over the keyboard's store.
     pub fn write_tables(dir: &Path, learner: &MemoryLearner) -> io::Result<()> {
         std::fs::create_dir_all(dir)?;
-        write_atomic(&dir.join(WEIGHTS_FILE), |w| {
-            write_weights(w, learner.weights())
-        })?;
-        write_atomic(&dir.join(CHOICES_FILE), |w| {
-            write_choices(w, learner.choices())
-        })?;
+        write_atomic(&dir.join(WEIGHTS_FILE), |w| write_weights(w, learner.weights()))?;
+        write_atomic(&dir.join(CHOICES_FILE), |w| write_choices(w, learner.choices()))?;
         write_atomic(&dir.join(WORDS_FILE), |w| write_words(w, learner.words()))?;
         write_atomic(&dir.join(NGRAM_FILE), |w| write_ngram(w, learner.ngram()))?;
         Ok(())
@@ -307,8 +293,7 @@ fn load_table(path: &Path, mut row: impl FnMut(&[&str]) -> bool) -> io::Result<b
         if raw.is_empty() || raw[0] == b'#' {
             continue;
         }
-        let usable =
-            std::str::from_utf8(raw).is_ok_and(|line| row(&line.split('\t').collect::<Vec<_>>()));
+        let usable = std::str::from_utf8(raw).is_ok_and(|line| row(&line.split('\t').collect::<Vec<_>>()));
         if !usable {
             corrupt = true;
             warn!(path = %path.display(), line = i + 1, "skipping a corrupt line in the learn store");
@@ -343,10 +328,7 @@ fn write_weights(w: &mut dyn Write, weights: &HashMap<String, u32>) -> io::Resul
 
 fn write_choices(w: &mut dyn Write, choices: &HashMap<(String, String), u32>) -> io::Result<()> {
     writeln!(w, "# keys\ttext\tcount")?;
-    let mut rows: Vec<_> = choices
-        .iter()
-        .filter(|((k, t), _)| plain(k) && plain(t))
-        .collect();
+    let mut rows: Vec<_> = choices.iter().filter(|((k, t), _)| plain(k) && plain(t)).collect();
     rows.sort();
     for ((keys, text), count) in rows {
         writeln!(w, "{keys}\t{text}\t{count}")?;

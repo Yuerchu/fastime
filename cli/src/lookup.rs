@@ -62,8 +62,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
 /// should go through it so disabled dictionaries stay out.
 pub(crate) fn open_engine(data_dir: &Path) -> Result<(Engine, Vec<String>), String> {
     let dicts_dir = data_dir.join("dicts");
-    let catalog = Catalog::load(&dicts_dir)
-        .map_err(|e| format!("cannot read the dictionary catalog: {e}"))?;
+    let catalog = Catalog::load(&dicts_dir).map_err(|e| format!("cannot read the dictionary catalog: {e}"))?;
     let (set, failures) = catalog.open_all_report(&dicts_dir);
     for (file, err) in &failures {
         eprintln!("warning: {file}: {err}");

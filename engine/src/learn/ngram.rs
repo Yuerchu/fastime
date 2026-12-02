@@ -58,10 +58,7 @@ impl UserNgram {
         if times == 0 {
             return;
         }
-        *self
-            .bigram
-            .entry((ctx.prev.to_string(), word.to_string()))
-            .or_default() += times;
+        *self.bigram.entry((ctx.prev.to_string(), word.to_string())).or_default() += times;
         self.followers
             .entry(ctx.prev.to_string())
             .or_default()
@@ -113,17 +110,13 @@ impl UserNgram {
                 if removed {
                     self.trigram.remove(&tk);
                 }
-                if let Some(c) = self
-                    .trigram_ctx
-                    .get_mut(&(p2.to_string(), ctx.prev.to_string()))
-                {
+                if let Some(c) = self.trigram_ctx.get_mut(&(p2.to_string(), ctx.prev.to_string())) {
                     c.0 = c.0.saturating_sub(t_taken);
                     if removed {
                         c.1 = c.1.saturating_sub(1);
                     }
                     if c.0 == 0 {
-                        self.trigram_ctx
-                            .remove(&(p2.to_string(), ctx.prev.to_string()));
+                        self.trigram_ctx.remove(&(p2.to_string(), ctx.prev.to_string()));
                     }
                 }
             }
@@ -156,14 +149,10 @@ impl UserNgram {
         if c_prev == 0 {
             return None;
         }
-        let uni =
-            self.word_total.get(word).copied().unwrap_or(0) as f64 / (self.total.max(1) as f64);
+        let uni = self.word_total.get(word).copied().unwrap_or(0) as f64 / (self.total.max(1) as f64);
         let bi = (self.bigram_count(ctx.prev, word) as f64 + 0.5 * uni) / (c_prev as f64 + 0.5);
         let Some(p2) = ctx.prev2 else { return Some(bi) };
-        let Some(&(ctx_total, distinct)) = self
-            .trigram_ctx
-            .get(&(p2.to_string(), ctx.prev.to_string()))
-        else {
+        let Some(&(ctx_total, distinct)) = self.trigram_ctx.get(&(p2.to_string(), ctx.prev.to_string())) else {
             return Some(bi);
         };
         if ctx_total == 0 {
@@ -185,11 +174,7 @@ impl UserNgram {
         let c_prev = self.context_count(ctx.prev) as f64;
         let mu = (c_prev / (c_prev + CONFIDENCE_K)).min(MAX_CONFIDENCE);
         let mixed = (1.0 - mu) * static_log_prob.exp() + mu * personal;
-        if mixed > 0.0 {
-            mixed.ln()
-        } else {
-            static_log_prob
-        }
+        if mixed > 0.0 { mixed.ln() } else { static_log_prob }
     }
 
     /// Every word seen after `prev`, with its bigram count, in no order.
@@ -215,9 +200,7 @@ impl UserNgram {
 
     /// Every bigram row as `(prev, word, count)`, for the file store.
     pub fn bigrams(&self) -> impl Iterator<Item = (&str, &str, u32)> + '_ {
-        self.bigram
-            .iter()
-            .map(|((p, w), c)| (p.as_str(), w.as_str(), *c))
+        self.bigram.iter().map(|((p, w), c)| (p.as_str(), w.as_str(), *c))
     }
 
     /// Every trigram row as `(prev2, prev, word, count)`.
@@ -347,10 +330,7 @@ mod tests {
         n.unrecord(Context::after("我"), "想", 2);
         n.unrecord(Context::of(Some("我"), "也"), "想", 1);
         assert!(n.is_empty());
-        assert!(
-            n.followers("我").is_empty(),
-            "the index forgets with the row"
-        );
+        assert!(n.followers("我").is_empty(), "the index forgets with the row");
         assert!(n.followers.is_empty());
         assert_eq!(n.context_count("我"), 0);
         assert_eq!(n.len(), 0);
@@ -369,15 +349,8 @@ mod tests {
         assert_eq!(n.followers("我"), vec![("想", 2)]);
         assert!(n.followers("他").is_empty());
         n.halve();
-        assert_eq!(
-            n.followers("我"),
-            vec![("想", 1)],
-            "halving rebuilds the index"
-        );
-        assert!(
-            n.followers("你").is_empty(),
-            "a row halved to nothing leaves it"
-        );
+        assert_eq!(n.followers("我"), vec![("想", 1)], "halving rebuilds the index");
+        assert!(n.followers("你").is_empty(), "a row halved to nothing leaves it");
     }
 
     #[test]
@@ -393,10 +366,7 @@ mod tests {
         for _ in 0..4 {
             n.record(Context::after("我"), "A", 1);
         }
-        assert!(
-            n.blend(Context::after("我"), "A", static_a)
-                > n.blend(Context::after("我"), "B", static_b)
-        );
+        assert!(n.blend(Context::after("我"), "A", static_a) > n.blend(Context::after("我"), "B", static_b));
     }
 
     #[test]
@@ -405,10 +375,7 @@ mod tests {
         n.record(Context::after("x"), "y", 1_000);
         let blended = n.blend(Context::after("x"), "y", (1e-9f64).ln());
         // μ ≤ 0.5 and personal p ≈ 1 → mixed ≈ 0.5
-        assert!(
-            blended < (0.51f64).ln() && blended > (0.49f64).ln(),
-            "{blended}"
-        );
+        assert!(blended < (0.51f64).ln() && blended > (0.49f64).ln(), "{blended}");
     }
 
     #[test]
@@ -452,11 +419,7 @@ mod tests {
         );
         let empty = UserNgram::new();
         a.absorb(&empty);
-        assert_eq!(
-            a.trigram_count("我", "也", "想"),
-            5,
-            "nothing incoming changes nothing"
-        );
+        assert_eq!(a.trigram_count("我", "也", "想"), 5, "nothing incoming changes nothing");
     }
 
     #[test]

@@ -9,16 +9,14 @@
 //! settings list and vanishes from the switcher.
 
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-    CoUninitialize,
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, GUID_TFCAT_DISPLAYATTRIBUTEPROVIDER,
     GUID_TFCAT_TIP_KEYBOARD, GUID_TFCAT_TIPCAP_COMLESS, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
-    GUID_TFCAT_TIPCAP_INPUTMODECOMPARTMENT, GUID_TFCAT_TIPCAP_SECUREMODE,
-    GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT, GUID_TFCAT_TIPCAP_UIELEMENTENABLED, ITfCategoryMgr,
-    ITfInputProcessorProfileMgr,
+    GUID_TFCAT_TIPCAP_INPUTMODECOMPARTMENT, GUID_TFCAT_TIPCAP_SECUREMODE, GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT,
+    GUID_TFCAT_TIPCAP_UIELEMENTENABLED, ITfCategoryMgr, ITfInputProcessorProfileMgr,
 };
 use windows_core::{Error, GUID, HRESULT, Result};
 use windows_registry::CLASSES_ROOT;
@@ -69,8 +67,7 @@ fn with_com<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
 }
 
 pub fn register() -> Result<()> {
-    let dll = module_path()
-        .ok_or_else(|| Error::new(HRESULT(-1), "cannot resolve the DLL's own path"))?;
+    let dll = module_path().ok_or_else(|| Error::new(HRESULT(-1), "cannot resolve the DLL's own path"))?;
     let dll_str = dll.to_string_lossy().into_owned();
     let icon = dll.with_file_name(ICON_FILE_NAME);
     let icon_wide: Vec<u16> = if icon.exists() {
@@ -122,8 +119,7 @@ pub fn register() -> Result<()> {
                 true,
                 0,
             )?;
-            let categories: ITfCategoryMgr =
-                CoCreateInstance(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)?;
+            let categories: ITfCategoryMgr = CoCreateInstance(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)?;
             for cat in &CATEGORIES {
                 categories.RegisterCategory(&CLSID_FASTIME, cat, &CLSID_FASTIME)?;
             }
@@ -141,21 +137,17 @@ pub fn unregister() -> Result<()> {
     let com_result = with_com(|| {
         // SAFETY: as in `register`.
         unsafe {
-            if let Ok(categories) = CoCreateInstance::<_, ITfCategoryMgr>(
-                &CLSID_TF_CategoryMgr,
-                None,
-                CLSCTX_INPROC_SERVER,
-            ) {
+            if let Ok(categories) =
+                CoCreateInstance::<_, ITfCategoryMgr>(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)
+            {
                 for cat in &CATEGORIES {
                     let _ = categories.UnregisterCategory(&CLSID_FASTIME, cat, &CLSID_FASTIME);
                 }
             }
             let profiles: ITfInputProcessorProfileMgr =
                 CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)?;
-            let a =
-                profiles.UnregisterProfile(&CLSID_FASTIME, LANGID_ZH_CN, &GUID_PROFILE_PINYIN, 0);
-            let b =
-                profiles.UnregisterProfile(&CLSID_FASTIME, LANGID_ZH_TW, &GUID_PROFILE_ZHUYIN, 0);
+            let a = profiles.UnregisterProfile(&CLSID_FASTIME, LANGID_ZH_CN, &GUID_PROFILE_PINYIN, 0);
+            let b = profiles.UnregisterProfile(&CLSID_FASTIME, LANGID_ZH_TW, &GUID_PROFILE_ZHUYIN, 0);
             a.and(b)
         }
     });

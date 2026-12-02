@@ -88,9 +88,7 @@ impl Args {
         while i < args.len() {
             let a = &args[i];
             if let Some(name) = a.strip_prefix("--") {
-                let value = args
-                    .get(i + 1)
-                    .ok_or_else(|| format!("--{name} needs a value"))?;
+                let value = args.get(i + 1).ok_or_else(|| format!("--{name} needs a value"))?;
                 flags.push((name.to_string(), value.clone()));
                 i += 2;
             } else {

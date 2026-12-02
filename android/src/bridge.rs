@@ -66,21 +66,14 @@ mod tests {
         assert!(!e.mods.shift && !e.mods.ctrl);
 
         let e = key_event(0, 0xE005, 0, false).unwrap();
-        assert_eq!(
-            e.ch,
-            Some('\u{E005}'),
-            "a grid key is a character with no virtual key"
-        );
+        assert_eq!(e.ch, Some('\u{E005}'), "a grid key is a character with no virtual key");
 
         let e = key_event(0x08, -1, MOD_CTRL | MOD_META, true).unwrap();
         assert_eq!(e.ch, None);
         assert!(e.mods.ctrl && e.mods.win && !e.mods.alt && e.caps_lock);
 
         assert!(key_event(-1, -1, 0, false).is_err());
-        assert!(
-            key_event(0, 0xD800, 0, false).is_err(),
-            "a surrogate is not a char"
-        );
+        assert!(key_event(0, 0xD800, 0, false).is_err(), "a surrogate is not a char");
         assert!(key_event(0, 'a' as i32, 16, false).is_err());
     }
 

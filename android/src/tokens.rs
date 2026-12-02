@@ -47,16 +47,9 @@ mod tests {
         assert_eq!(list.len(), GRID_TOKENS.len());
         let names: Vec<&str> = list.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for t in list {
-            assert_eq!(
-                t["key"].as_str().unwrap().chars().count(),
-                1,
-                "one key is one char"
-            );
+            assert_eq!(t["key"].as_str().unwrap().chars().count(), 1, "one key is one char");
             for variant in t["variants"].as_array().unwrap() {
-                assert!(
-                    names.contains(&variant.as_str().unwrap()),
-                    "{variant} is not a key"
-                );
+                assert!(names.contains(&variant.as_str().unwrap()), "{variant} is not a key");
             }
         }
         let ng = list.iter().find(|t| t["name"] == "ng").unwrap();
@@ -68,9 +61,6 @@ mod tests {
     #[test]
     fn the_token_json_is_the_fixture_the_keyboard_is_tested_against() {
         let v: serde_json::Value = serde_json::from_str(&grid_tokens_json()).unwrap();
-        crate::fixtures::check(
-            "grid-tokens.json",
-            &(serde_json::to_string_pretty(&v).unwrap() + "\n"),
-        );
+        crate::fixtures::check("grid-tokens.json", &(serde_json::to_string_pretty(&v).unwrap() + "\n"));
     }
 }

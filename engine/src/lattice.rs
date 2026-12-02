@@ -74,20 +74,12 @@ pub struct Lattice {
 impl Lattice {
     /// Spans covering the whole input.
     pub fn full_spans(&self) -> impl Iterator<Item = &Span> {
-        self.spans
-            .first()
-            .into_iter()
-            .flatten()
-            .filter(|s| s.end == self.len)
+        self.spans.first().into_iter().flatten().filter(|s| s.end == self.len)
     }
 
     /// Spans starting at the first key and ending before the last.
     pub fn prefix_spans(&self) -> impl Iterator<Item = &Span> {
-        self.spans
-            .first()
-            .into_iter()
-            .flatten()
-            .filter(|s| s.end < self.len)
+        self.spans.first().into_iter().flatten().filter(|s| s.end < self.len)
     }
 }
 
@@ -126,12 +118,7 @@ impl SpanCache {
     }
 
     /// The hits for a pattern, from the map or from the dictionaries.
-    pub fn lookup(
-        &mut self,
-        dicts: &DictSet,
-        limits: &LookupLimits,
-        pattern: &[SyllableEdge],
-    ) -> Arc<Vec<Hit>> {
+    pub fn lookup(&mut self, dicts: &DictSet, limits: &LookupLimits, pattern: &[SyllableEdge]) -> Arc<Vec<Hit>> {
         let key = pattern_key(pattern);
         if let Some(hits) = self.entries.get(&key) {
             self.hits += 1;
@@ -211,12 +198,7 @@ fn reachability(dag: &SyllableDag) -> (Vec<bool>, Vec<bool>, bool) {
 }
 
 /// Every span of `dag` the dictionaries answer, looked up through `cache`.
-pub fn build_lattice(
-    dag: &SyllableDag,
-    dicts: &DictSet,
-    limits: &LookupLimits,
-    cache: &mut SpanCache,
-) -> Lattice {
+pub fn build_lattice(dag: &SyllableDag, dicts: &DictSet, limits: &LookupLimits, cache: &mut SpanCache) -> Lattice {
     let n = dag.len();
     let (from_start, to_end, end_reachable) = reachability(dag);
     let mut spans: Vec<Vec<Span>> = vec![Vec::new(); n];
@@ -408,16 +390,9 @@ mod tests {
         assert!(first.misses > 0);
         lattice_for(&set, "nih", &mut cache);
         let second = cache.stats();
-        assert!(
-            second.hits >= 1,
-            "`ni` was answered from the map: {second:?}"
-        );
+        assert!(second.hits >= 1, "`ni` was answered from the map: {second:?}");
         // Only the patterns that end in the new key are new.
-        assert_eq!(
-            second.misses - first.misses,
-            2,
-            "`ni h~` and `n~ h~`: {second:?}"
-        );
+        assert_eq!(second.misses - first.misses, 2, "`ni h~` and `n~ h~`: {second:?}");
         cache.clear();
         assert_eq!(cache.stats().entries, 0);
     }
@@ -445,10 +420,7 @@ mod tests {
                 10,
             ));
         }
-        let borrowed: Vec<(&str, &str, u32)> = rows
-            .iter()
-            .map(|(c, t, f)| (c.as_str(), t.as_str(), *f))
-            .collect();
+        let borrowed: Vec<(&str, &str, u32)> = rows.iter().map(|(c, t, f)| (c.as_str(), t.as_str(), *f)).collect();
         let (_dir, set) = dict_set(&borrowed);
         let l = lattice_for(&set, "aaaaaaaaaab", &mut SpanCache::new());
         assert!(l.end_reachable);
@@ -460,11 +432,7 @@ mod tests {
             };
             assert!(span.syllables.len() <= bound, "{span:?}");
         }
-        let longest_complete = l.spans[0]
-            .iter()
-            .filter(|s| !s.incomplete())
-            .map(|s| s.end)
-            .max();
+        let longest_complete = l.spans[0].iter().filter(|s| !s.incomplete()).map(|s| s.end).max();
         assert_eq!(longest_complete, Some(MAX_SPAN_SYLLABLES));
         let longest_incomplete = l
             .spans

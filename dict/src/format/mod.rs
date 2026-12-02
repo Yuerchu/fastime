@@ -49,17 +49,9 @@ pub enum DictError {
     #[error("a dictionary may hold at most {max} entries; {given} were added")]
     TooManyEntries { max: u64, given: u64 },
     #[error("a code may be at most {max} bytes long; {given:?} is {len}")]
-    CodeTooLong {
-        max: usize,
-        given: String,
-        len: usize,
-    },
+    CodeTooLong { max: usize, given: String, len: usize },
     #[error("a text may be at most {max} bytes long; {given:?} is {len}")]
-    TextTooLong {
-        max: usize,
-        given: String,
-        len: usize,
-    },
+    TextTooLong { max: usize, given: String, len: usize },
 }
 
 /// A window onto the mapped file, handed to `fst::Map` so the index is read in

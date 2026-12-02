@@ -139,13 +139,7 @@ fn score_hit(hit: &Hit, text: &str, learner: &dyn Learner) -> f64 {
     hit.log_prob + bonus
 }
 
-fn make_candidate(
-    text: String,
-    code: String,
-    score: f64,
-    user: bool,
-    consumed: usize,
-) -> Candidate {
+fn make_candidate(text: String, code: String, score: f64, user: bool, consumed: usize) -> Candidate {
     Candidate {
         words: vec![(text.clone(), code)],
         text,
@@ -348,10 +342,7 @@ mod tests {
             texts.contains(&"In"),
             "single capital I should title-case, not ALL-CAPS: {texts:?}"
         );
-        assert!(
-            !texts.contains(&"IN"),
-            "single capital I must not all-caps: {texts:?}"
-        );
+        assert!(!texts.contains(&"IN"), "single capital I must not all-caps: {texts:?}");
 
         let q = query(&eng, "Im", &learner);
         assert_eq!(q.candidates[0].text, "I'm");

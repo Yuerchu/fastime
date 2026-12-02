@@ -95,9 +95,7 @@ impl Backend for OrtBackend {
         let logp = outputs
             .get("logp")
             .ok_or_else(|| "the model has no `logp` output".to_string())?;
-        let (shape, data) = logp
-            .try_extract_tensor::<f32>()
-            .map_err(|e| e.to_string())?;
+        let (shape, data) = logp.try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         let dims: Vec<i64> = shape.iter().copied().collect();
         if dims != [batch.rows as i64, batch.text_len as i64] {
             return Err(format!(

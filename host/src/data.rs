@@ -14,8 +14,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
 use fastime_config::{
-    ForgetRequest, HostConfig, ImeDirs, MergeKind, Scheme, pending_forgets, pending_merges,
-    reject_merge,
+    ForgetRequest, HostConfig, ImeDirs, MergeKind, Scheme, pending_forgets, pending_merges, reject_merge,
 };
 use fastime_dict::{Catalog, DictSet};
 use fastime_engine::{Engine, FileLearner, InputScheme, Learner, MemoryLearner, SentenceScorer};
@@ -122,8 +121,7 @@ pub fn apply_forgets(dirs: &ImeDirs, learner: &mut dyn Learner) -> usize {
 /// doubles counts. Forget can retry after a failed write because erase is.
 /// If flush fails we keep the request for a restart (disk still has the old
 /// tables) but must not absorb again in this process — the next tick would.
-static ABSORBED_MERGES: LazyLock<Mutex<HashSet<std::path::PathBuf>>> =
-    LazyLock::new(|| Mutex::new(HashSet::new()));
+static ABSORBED_MERGES: LazyLock<Mutex<HashSet<std::path::PathBuf>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
 /// Carries out Meridian's requests to merge another device's tables. Same
 /// persist / flush / unsaved / rejected rules as [`apply_forgets`]. A merge
@@ -196,10 +194,7 @@ pub fn apply_merges(dirs: &ImeDirs, learner: &mut dyn Learner) -> usize {
             tracing::warn!(error = %e, path = %path.display(), "carried out a merge and could not remove it");
             continue;
         }
-        ABSORBED_MERGES
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .remove(path);
+        ABSORBED_MERGES.lock().unwrap_or_else(|p| p.into_inner()).remove(path);
     }
     tracing::info!(requests = done.len(), "merged what was asked");
     done.len()
@@ -265,11 +260,7 @@ pub fn load_scorer(dirs: &ImeDirs, platform: fastime_lm::Platform) -> Option<Sha
         threads: 2,
         budget: None,
     };
-    match fastime_lm::open(
-        &dirs.models(),
-        &options,
-        &fastime_dict::SyllableTable::new(),
-    ) {
+    match fastime_lm::open(&dirs.models(), &options, &fastime_dict::SyllableTable::new()) {
         Ok(Some(scorer)) => Some(Arc::new(scorer)),
         Ok(None) => {
             tracing::info!(dir = %dirs.models().display(), "no language model; dictionaries only");
@@ -425,11 +416,7 @@ mod tests {
         assert!(engine.is_empty());
         assert_eq!(engine.outdated_dictionaries(), 1);
 
-        fastime_dict::upgrade_in_place(
-            &dirs.dicts().join("old.mdict"),
-            &fastime_dict::SyllableTable::new(),
-        )
-        .unwrap();
+        fastime_dict::upgrade_in_place(&dirs.dicts().join("old.mdict"), &fastime_dict::SyllableTable::new()).unwrap();
         let (engine, _) = build_engine(&dirs, &MemoryLearner::new(), None);
         assert!(!engine.is_empty());
         assert_eq!(engine.outdated_dictionaries(), 0);
@@ -445,26 +432,13 @@ mod tests {
         learner.record("香港");
         learner.record("你好");
         learner.flush();
-        fastime_config::request_forget(
-            &dirs,
-            &ForgetRequest::Word {
-                text: "香港".into(),
-            },
-        )
-        .unwrap();
+        fastime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
 
         assert_eq!(apply_forgets(&dirs, learner.as_mut()), 1);
         assert_eq!(learner.weight("香港"), 0);
-        assert!(
-            pending_forgets(&dirs).unwrap().is_empty(),
-            "removed once done"
-        );
+        assert!(pending_forgets(&dirs).unwrap().is_empty(), "removed once done");
         let reopened = FileLearner::open(&dirs.learn()).unwrap();
-        assert_eq!(
-            reopened.weight("香港"),
-            0,
-            "written, not only forgotten in memory"
-        );
+        assert_eq!(reopened.weight("香港"), 0, "written, not only forgotten in memory");
         assert_eq!(reopened.weight("你好"), 1);
         assert_eq!(
             apply_forgets(&dirs, learner.as_mut()),
@@ -520,31 +494,18 @@ mod tests {
         let mut learner = open_learner(&dirs);
         learner.record("香港");
         learner.flush();
-        fastime_config::request_forget(
-            &dirs,
-            &ForgetRequest::Word {
-                text: "香港".into(),
-            },
-        )
-        .unwrap();
+        fastime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
         // A directory where the table's file goes makes the rename fail.
         let table = dirs.learn().join("user.tsv");
         std::fs::remove_file(&table).unwrap();
         std::fs::create_dir(&table).unwrap();
 
         apply_forgets(&dirs, learner.as_mut());
-        assert_eq!(
-            pending_forgets(&dirs).unwrap().len(),
-            1,
-            "kept while unwritten"
-        );
+        assert_eq!(pending_forgets(&dirs).unwrap().len(), 1, "kept while unwritten");
 
         std::fs::remove_dir(&table).unwrap();
         apply_forgets(&dirs, learner.as_mut());
-        assert!(
-            pending_forgets(&dirs).unwrap().is_empty(),
-            "removed once written"
-        );
+        assert!(pending_forgets(&dirs).unwrap().is_empty(), "removed once written");
         assert_eq!(FileLearner::open(&dirs.learn()).unwrap().weight("香港"), 0);
     }
 
@@ -572,10 +533,7 @@ mod tests {
         assert_eq!(apply_merges(&dirs, learner.as_mut()), 1);
         assert_eq!(learner.weight("香港"), 3);
         assert_eq!(learner.weight("你好"), 1);
-        assert!(
-            pending_merges(&dirs).unwrap().is_empty(),
-            "removed once done"
-        );
+        assert!(pending_merges(&dirs).unwrap().is_empty(), "removed once done");
         let reopened = FileLearner::open(&dirs.learn()).unwrap();
         assert_eq!(reopened.weight("香港"), 3);
         assert_eq!(reopened.weight("你好"), 1);
@@ -653,18 +611,11 @@ mod tests {
         std::fs::create_dir(&table).unwrap();
 
         apply_merges(&dirs, learner.as_mut());
-        assert_eq!(
-            pending_merges(&dirs).unwrap().len(),
-            1,
-            "kept while unwritten"
-        );
+        assert_eq!(pending_merges(&dirs).unwrap().len(), 1, "kept while unwritten");
 
         std::fs::remove_dir(&table).unwrap();
         apply_merges(&dirs, learner.as_mut());
-        assert!(
-            pending_merges(&dirs).unwrap().is_empty(),
-            "removed once written"
-        );
+        assert!(pending_merges(&dirs).unwrap().is_empty(), "removed once written");
         assert_eq!(FileLearner::open(&dirs.learn()).unwrap().weight("香港"), 1);
     }
 
@@ -677,13 +628,7 @@ mod tests {
             learner.record("香港");
             learner.flush();
         }
-        fastime_config::request_forget(
-            &dirs,
-            &ForgetRequest::Word {
-                text: "香港".into(),
-            },
-        )
-        .unwrap();
+        fastime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
         let incoming = incoming_tables(tmp.path(), "香港", 2);
         fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
         let learner = open_learner(&dirs);

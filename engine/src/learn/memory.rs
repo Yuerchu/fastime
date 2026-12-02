@@ -174,10 +174,7 @@ impl Learner for MemoryLearner {
     }
 
     fn record_choice(&mut self, keys: &str, text: &str) {
-        let c = self
-            .choices
-            .entry((keys.to_string(), text.to_string()))
-            .or_default();
+        let c = self.choices.entry((keys.to_string(), text.to_string())).or_default();
         *c = c.saturating_add(1);
         self.cap_choices();
         self.dirty.choices = true;
@@ -219,21 +216,14 @@ impl Learner for MemoryLearner {
     }
 
     fn learn_word(&mut self, text: &str, code: &str) {
-        let w = self
-            .words
-            .entry((text.to_string(), code.to_string()))
-            .or_default();
+        let w = self.words.entry((text.to_string(), code.to_string())).or_default();
         *w = w.saturating_add(1);
         self.generation += 1;
         self.dirty.words = true;
     }
 
     fn forget_word(&mut self, text: &str, code: &str) {
-        if self
-            .words
-            .remove(&(text.to_string(), code.to_string()))
-            .is_some()
-        {
+        if self.words.remove(&(text.to_string(), code.to_string())).is_some() {
             self.generation += 1;
             self.dirty.words = true;
         }

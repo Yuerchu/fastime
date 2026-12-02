@@ -7,8 +7,8 @@ use std::time::Instant;
 use fastime_config::{APP_IDENTIFIER, HostConfig, ImeDirs, Punctuation};
 use fastime_engine::{Engine, InputScheme, Learner};
 use fastime_host::data::{
-    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme,
-    load_config, load_hints, load_scorer, open_learner,
+    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme, load_config, load_hints,
+    load_scorer, open_learner,
 };
 use fastime_proto::{Frame, KeyEvent, Mode};
 use fastime_session::{DictionaryNotice, FLUSH_INTERVAL, KeyOutcome, Session, SessionConfig};
@@ -110,9 +110,7 @@ impl ImeHost {
     /// than [`TOUCH_PAGE_SIZE`].
     fn session_config(&self) -> SessionConfig {
         SessionConfig {
-            scheme: self
-                .scheme_override
-                .unwrap_or(input_scheme(self.config.scheme)),
+            scheme: self.scheme_override.unwrap_or(input_scheme(self.config.scheme)),
             page_size: TOUCH_PAGE_SIZE,
             full_width_punctuation: matches!(self.config.punctuation, Punctuation::FullWidth),
             learning: self.config.learning,
@@ -186,18 +184,14 @@ impl ImeHost {
     }
 
     pub fn handle_key(&mut self, event: KeyEvent) -> KeyOutcome {
-        let out = self
-            .session
-            .handle_key(&self.engine, self.learner.as_mut(), event);
+        let out = self.session.handle_key(&self.engine, self.learner.as_mut(), event);
         self.refresh_user_words();
         out
     }
 
     /// A candidate on the current page was tapped.
     pub fn choose(&mut self, index_on_page: usize) -> KeyOutcome {
-        let out = self
-            .session
-            .choose(&self.engine, self.learner.as_mut(), index_on_page);
+        let out = self.session.choose(&self.engine, self.learner.as_mut(), index_on_page);
         self.refresh_user_words();
         out
     }
@@ -205,9 +199,7 @@ impl ImeHost {
     /// Text from a long-press menu or the number layer, inserted as given
     /// after the highlighted candidate; see `Session::insert`.
     pub fn insert(&mut self, text: &str) -> KeyOutcome {
-        let out = self
-            .session
-            .insert(&self.engine, self.learner.as_mut(), text);
+        let out = self.session.insert(&self.engine, self.learner.as_mut(), text);
         self.refresh_user_words();
         out
     }
@@ -338,12 +330,8 @@ mod tests {
             ..Metadata::default()
         };
         std::fs::create_dir_all(dirs.dicts()).unwrap();
-        w.write(
-            &dirs.dicts().join("test.mdict"),
-            &meta,
-            &SyllableTable::new(),
-        )
-        .unwrap();
+        w.write(&dirs.dicts().join("test.mdict"), &meta, &SyllableTable::new())
+            .unwrap();
         let catalog = Catalog {
             entries: vec![CatalogEntry {
                 file: "test.mdict".into(),
@@ -415,9 +403,7 @@ mod tests {
         assert_eq!(host.learner.weight("你好"), 1);
         fastime_config::request_forget(
             &ImeDirs::new(tmp.path()),
-            &fastime_config::ForgetRequest::Word {
-                text: "你好".into(),
-            },
+            &fastime_config::ForgetRequest::Word { text: "你好".into() },
         )
         .unwrap();
         assert!(host.refresh(Instant::now()));
@@ -429,9 +415,7 @@ mod tests {
     #[test]
     fn the_touch_keyboard_is_given_the_whole_list_not_a_page() {
         let tmp = tempfile::tempdir().unwrap();
-        let chars = [
-            "你", "呢", "尼", "泥", "妮", "拟", "逆", "倪", "腻", "匿", "溺", "霓",
-        ];
+        let chars = ["你", "呢", "尼", "泥", "妮", "拟", "逆", "倪", "腻", "匿", "溺", "霓"];
         let rows: Vec<(&str, &str, u32)> = chars
             .iter()
             .enumerate()
@@ -476,10 +460,7 @@ mod tests {
         let mut host = open(tmp.path());
         host.start_input(Some("org.example.bank"), true);
         typed(&mut host, "nihao");
-        assert_eq!(
-            host.handle_key(printable(' ')).commit.as_deref(),
-            Some("你好")
-        );
+        assert_eq!(host.handle_key(printable(' ')).commit.as_deref(), Some("你好"));
         assert_eq!(host.learner.weight("你好"), 0);
     }
 
@@ -538,19 +519,11 @@ mod tests {
         assert_eq!(host.scheme(), InputScheme::Pinyin);
         host.set_scheme(Some(InputScheme::Grid));
         let out = typed(&mut host, &fastime_engine::grid_keys("z w ng"));
-        let texts: Vec<&str> = out
-            .frame
-            .candidates
-            .iter()
-            .map(|c| c.text.as_str())
-            .collect();
+        let texts: Vec<&str> = out.frame.candidates.iter().map(|c| c.text.as_str()).collect();
         assert!(texts.contains(&"中") && texts.contains(&"总"), "{texts:?}");
         // Space is 平声 on a complete syllable; a second space commits.
         assert!(host.handle_key(printable(' ')).commit.is_none());
-        assert_eq!(
-            host.handle_key(printable(' ')).commit.as_deref(),
-            Some("中")
-        );
+        assert_eq!(host.handle_key(printable(' ')).commit.as_deref(), Some("中"));
         host.set_scheme(None);
         assert_eq!(host.scheme(), InputScheme::Pinyin);
     }
@@ -593,10 +566,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut host = ImeHost::open(tmp.path()).unwrap();
         host.start_input(None, false);
-        assert!(
-            typed(&mut host, "ni").frame.notice.is_some(),
-            "no dictionary yet"
-        );
+        assert!(typed(&mut host, "ni").frame.notice.is_some(), "no dictionary yet");
         host.reset();
         write_dictionary(&ImeDirs::new(tmp.path()), ROWS);
         assert!(host.refresh(Instant::now()));
@@ -644,11 +614,7 @@ mod tests {
         assert!(host.dismiss().is_empty());
         typed(&mut host, "ni");
         host.handle_key(printable(' '));
-        assert_eq!(
-            host.choose(0).commit.as_deref(),
-            Some("好"),
-            "a tap takes one"
-        );
+        assert_eq!(host.choose(0).commit.as_deref(), Some("好"), "a tap takes one");
     }
 
     /// mtime has a coarse resolution on some filesystems; move it forward

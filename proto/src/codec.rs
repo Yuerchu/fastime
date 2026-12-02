@@ -99,9 +99,7 @@ mod tests {
         buf.truncate(buf.len() - 1);
         let mut cursor = std::io::Cursor::new(buf);
         let r: Result<Option<ServerMessage>, _> = read_message(&mut cursor);
-        assert!(
-            matches!(r, Err(CodecError::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof)
-        );
+        assert!(matches!(r, Err(CodecError::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof));
     }
 
     #[test]

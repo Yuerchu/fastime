@@ -17,9 +17,7 @@ use sha2::{Digest, Sha256};
 
 use super::body::{self, Columns, Row, Skip};
 use super::header::{self, Header};
-use super::{
-    FileReport, FileSkip, IMPORTER_VERSION, ImportError, ImportOptions, ImportReport, SkipCounts,
-};
+use super::{FileReport, FileSkip, IMPORTER_VERSION, ImportError, ImportOptions, ImportReport, SkipCounts};
 use crate::format::layout::FORMAT_VERSION;
 use crate::format::{DictFile, DictKind, DictWriter, Metadata};
 use crate::syllable::SyllableTable;
@@ -146,35 +144,27 @@ pub fn import(
             .and_then(|h| h.id.clone())
             .unwrap_or_else(|| report.name.clone()),
         name: report.name.clone(),
-        description: root_header
-            .and_then(|h| h.description.clone())
-            .unwrap_or_default(),
+        description: root_header.and_then(|h| h.description.clone()).unwrap_or_default(),
         authors: root_header.map(|h| h.authors.clone()).unwrap_or_default(),
         license: opts
             .license
             .clone()
             .or_else(|| root_header.and_then(|h| h.license.clone()))
             .unwrap_or_else(|| "UNKNOWN".to_string()),
-        homepage: root_header
-            .and_then(|h| h.homepage.clone())
-            .unwrap_or_default(),
+        homepage: root_header.and_then(|h| h.homepage.clone()).unwrap_or_default(),
         attribution: opts
             .attribution
             .clone()
             .or_else(|| root_header.and_then(|h| h.attribution.clone()))
             .unwrap_or_default(),
-        upstream: root_header
-            .and_then(|h| h.upstream.clone())
-            .unwrap_or_default(),
+        upstream: root_header.and_then(|h| h.upstream.clone()).unwrap_or_default(),
         source: source.display().to_string(),
         languages,
         kind,
         schemes,
         toned: writer.has_tones(),
         cache_key: report.cache_key.clone(),
-        version: root_header
-            .and_then(|h| h.version.clone())
-            .unwrap_or_default(),
+        version: root_header.and_then(|h| h.version.clone()).unwrap_or_default(),
         entries: 0,
         codes: 0,
         total_frequency: 0,
@@ -243,10 +233,7 @@ fn walk(
         }
     };
     // A name that looked contained can still leave through a link.
-    if !is_root
-        && !canon
-            .starts_with(std::fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf()))
-    {
+    if !is_root && !canon.starts_with(std::fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf())) {
         nodes.push(skip(FileSkip::OutsideRoot));
         return Ok(());
     }
@@ -267,10 +254,7 @@ fn walk(
     let sha: [u8; 32] = Sha256::digest(&bytes).into();
     let text = String::from_utf8_lossy(&bytes).into_owned();
     let (header, _) = header::split(&text);
-    let imports = header
-        .as_ref()
-        .map(|h| h.import_tables.clone())
-        .unwrap_or_default();
+    let imports = header.as_ref().map(|h| h.import_tables.clone()).unwrap_or_default();
     nodes.push(Node::Loaded(Box::new(Loaded {
         path: path.to_path_buf(),
         rel,
@@ -301,12 +285,9 @@ fn walk(
 /// Whether `rel` names something under the directory it is joined to: only
 /// plain names and `.`, no `..`, no root, no drive.
 fn stays_inside(rel: &str) -> bool {
-    Path::new(rel).components().all(|c| {
-        matches!(
-            c,
-            std::path::Component::Normal(_) | std::path::Component::CurDir
-        )
-    })
+    Path::new(rel)
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir))
 }
 
 fn parse_file(file: &Loaded, table: &SyllableTable, writer: &mut DictWriter) -> FileReport {
@@ -364,9 +345,7 @@ fn file_stem(path: &Path) -> String {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    stem.strip_suffix(".dict")
-        .map(str::to_string)
-        .unwrap_or(stem)
+    stem.strip_suffix(".dict").map(str::to_string).unwrap_or(stem)
 }
 
 /// Keeps `[A-Za-z0-9_-]`, replaces the rest, and never returns an empty name.
@@ -382,11 +361,7 @@ fn sanitize_name(name: &str) -> String {
             }
         })
         .collect();
-    if out.is_empty() {
-        "dict".to_string()
-    } else {
-        out
-    }
+    if out.is_empty() { "dict".to_string() } else { out }
 }
 
 fn parse_dict_kind(s: &str) -> Option<DictKind> {
@@ -408,12 +383,7 @@ fn default_tags_for_kind(kind: DictKind) -> (Vec<String>, Vec<String>) {
         DictKind::Latin => (vec!["en".into()], vec!["pinyin".into(), "english".into()]),
         DictKind::Mixed => (
             vec!["zh-Hans".into(), "en".into()],
-            vec![
-                "pinyin".into(),
-                "zhuyin".into(),
-                "grid".into(),
-                "english".into(),
-            ],
+            vec!["pinyin".into(), "zhuyin".into(), "grid".into(), "english".into()],
         ),
         DictKind::Symbol => (Vec::new(), Vec::new()),
     }

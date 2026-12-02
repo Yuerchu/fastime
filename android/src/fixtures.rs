@@ -10,9 +10,7 @@ use std::path::PathBuf;
 pub const UPDATE_ENV: &str = "FASTIME_UPDATE_FIXTURES";
 
 fn path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("fixtures")
-        .join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(name)
 }
 
 /// Compares `actual` with the fixture, or writes it under [`UPDATE_ENV`].
@@ -24,12 +22,7 @@ pub fn check(name: &str, actual: &str) {
         return;
     }
     let expected = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| {
-            panic!(
-                "{}: {e}; run with {UPDATE_ENV}=1 to create it",
-                path.display()
-            )
-        })
+        .unwrap_or_else(|e| panic!("{}: {e}; run with {UPDATE_ENV}=1 to create it", path.display()))
         .replace("\r\n", "\n");
     assert_eq!(
         expected,

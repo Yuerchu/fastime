@@ -24,8 +24,8 @@ pub use punct::{PunctState, full_width_of};
 pub use router::{FLUSH_INTERVAL, Router, RouterConfig, SessionKey};
 pub use script::parse_script;
 pub use session::{
-    DICTIONARY_UPGRADE_NOTICE, DictionaryNotice, KeyOutcome, LEFT_CONTEXT_CHARS,
-    NO_DICTIONARY_NOTICE, RIGHT_CONTEXT_CHARS, Session, SessionConfig,
+    DICTIONARY_UPGRADE_NOTICE, DictionaryNotice, KeyOutcome, LEFT_CONTEXT_CHARS, NO_DICTIONARY_NOTICE,
+    RIGHT_CONTEXT_CHARS, Session, SessionConfig,
 };
 
 pub use fastime_engine::{Engine, InputScheme, Learner};

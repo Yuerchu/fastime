@@ -15,23 +15,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let mut rows: Vec<&fastime_dict::CatalogEntry> = catalog.entries.iter().collect();
-    rows.sort_by(|a, b| {
-        a.priority
-            .cmp(&b.priority)
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    let name_w = rows
-        .iter()
-        .map(|e| e.name.chars().count())
-        .max()
-        .unwrap_or(4)
-        .max(4);
-    let file_w = rows
-        .iter()
-        .map(|e| e.file.chars().count())
-        .max()
-        .unwrap_or(4)
-        .max(4);
+    rows.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.name.cmp(&b.name)));
+    let name_w = rows.iter().map(|e| e.name.chars().count()).max().unwrap_or(4).max(4);
+    let file_w = rows.iter().map(|e| e.file.chars().count()).max().unwrap_or(4).max(4);
     println!(
         "{:<name_w$}  {:<file_w$}  {:>9}  {:>8}  {:>7}  license",
         "name", "file", "entries", "enabled", "prio"
@@ -47,10 +33,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
             e.license
         );
     }
-    println!(
-        "\n{} dictionaries in {}",
-        catalog.entries.len(),
-        dicts_dir.display()
-    );
+    println!("\n{} dictionaries in {}", catalog.entries.len(), dicts_dir.display());
     Ok(())
 }

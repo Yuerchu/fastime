@@ -20,12 +20,7 @@ pub const MERGE_DIR_NAME: &str = "merge";
 pub const REQUEST_FILE: &str = "request.json";
 
 /// The four tables a merge directory may hold. Missing is an empty table.
-pub const TABLE_FILES: [&str; 4] = [
-    "user.tsv",
-    "user-choices.tsv",
-    "user-words.tsv",
-    "user-ngram.tsv",
-];
+pub const TABLE_FILES: [&str; 4] = ["user.tsv", "user-choices.tsv", "user-words.tsv", "user-ngram.tsv"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -141,18 +136,12 @@ mod tests {
     fn requests_come_back_in_the_order_they_were_made() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = ImeDirs::new(tmp.path());
-        assert!(
-            pending_merges(&dirs).unwrap().is_empty(),
-            "no directory is no request"
-        );
+        assert!(pending_merges(&dirs).unwrap().is_empty(), "no directory is no request");
         let a = tables(tmp.path(), "香港");
         request_merge(&dirs, MergeKind::Add, &a).unwrap();
         request_merge(&dirs, MergeKind::Replace, &a).unwrap();
         let pending = pending_merges(&dirs).unwrap();
-        let kinds: Vec<_> = pending
-            .iter()
-            .map(|p| p.request.as_ref().unwrap().kind)
-            .collect();
+        let kinds: Vec<_> = pending.iter().map(|p| p.request.as_ref().unwrap().kind).collect();
         assert_eq!(kinds, vec![MergeKind::Add, MergeKind::Replace]);
         assert!(pending[0].path.join("user.tsv").is_file());
         assert!(pending[0].path.join(REQUEST_FILE).is_file());

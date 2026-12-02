@@ -106,12 +106,10 @@ pub fn open_bundle(
     let mut vocab = vocab::Vocab::load(&bundle.path(bundle::VOCAB_FILE)).map_err(LmError::Load)?;
     let m = &bundle.manifest;
     vocab.only(&m.schemes);
-    let budget = options
-        .budget
-        .unwrap_or(Duration::from_millis(match options.platform {
-            Platform::Desktop => m.budget_ms.desktop,
-            Platform::Mobile => m.budget_ms.mobile,
-        }));
+    let budget = options.budget.unwrap_or(Duration::from_millis(match options.platform {
+        Platform::Desktop => m.budget_ms.desktop,
+        Platform::Mobile => m.budget_ms.mobile,
+    }));
     let model = bundle.path(bundle::MODEL_FILE);
     let threads = options.threads;
     let scorer = LmScorer::spawn(
@@ -161,18 +159,11 @@ mod tests {
             threads: 1,
             budget: None,
         };
-        assert!(
-            open(models.path(), &opts, &SyllableTable::new())
-                .unwrap()
-                .is_none()
-        );
+        assert!(open(models.path(), &opts, &SyllableTable::new()).unwrap().is_none());
         // A bundle without a runtime to run it is an error the host logs.
         write_bundle(
             &models.path().join("m"),
-            &[
-                (bundle::MODEL_FILE, b"x"),
-                (bundle::VOCAB_FILE, VOCAB_JSON.as_bytes()),
-            ],
+            &[(bundle::MODEL_FILE, b"x"), (bundle::VOCAB_FILE, VOCAB_JSON.as_bytes())],
             |_| {},
         );
         assert!(matches!(
@@ -187,8 +178,7 @@ mod tests {
             eprintln!("skipped: no ONNX Runtime (set {RUNTIME_ENV})");
             return;
         };
-        let mut backend =
-            ort_backend::OrtBackend::load_bytes(&lib, &onnx_fixture::constant_model()).unwrap();
+        let mut backend = ort_backend::OrtBackend::load_bytes(&lib, &onnx_fixture::constant_model()).unwrap();
         let batch = Batch::new(&[5, 2, 6], &[vec![10, 11], vec![12]], 0);
         let logp = backend.run(&batch, &RunCtl::default()).unwrap();
         // The fixture's logp is -id / 100, padding included.
@@ -217,9 +207,7 @@ mod tests {
             threads: 1,
             budget: None,
         };
-        let scorer = open(models.path(), &opts, &SyllableTable::new())
-            .unwrap()
-            .unwrap();
+        let scorer = open(models.path(), &opts, &SyllableTable::new()).unwrap().unwrap();
         let texts = ["你好", "泥"];
         let scores = scorer.score(&ScoreRequest {
             scheme: InputScheme::Pinyin,

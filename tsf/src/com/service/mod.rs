@@ -21,19 +21,15 @@ use fastime_proto::{ClientMessage, Frame, KeyEvent, Mode, Profile, ServerMessage
 use windows::Win32::Foundation::{E_INVALIDARG, FALSE, LPARAM, TRUE, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::Variant::VARIANT;
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN};
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, GUID_COMPARTMENT_EMPTYCONTEXT,
     GUID_COMPARTMENT_KEYBOARD_DISABLED, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION,
-    GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, GUID_TFCAT_TIP_KEYBOARD,
-    ITfActiveLanguageProfileNotifySink, ITfCategoryMgr, ITfCompartment, ITfCompartmentEventSink,
-    ITfCompartmentMgr, ITfContext, ITfDisplayAttributeProvider, ITfInputProcessorProfileMgr,
-    ITfKeyEventSink, ITfKeyEventSink_Impl, ITfKeystrokeMgr, ITfSource, ITfTextEditSink,
-    ITfTextInputProcessor_Impl, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl,
-    ITfThreadMgr, ITfThreadMgrEventSink, TF_CONVERSIONMODE_NATIVE, TF_INVALID_COOKIE,
-    TF_TMAE_SECUREMODE,
+    GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, GUID_TFCAT_TIP_KEYBOARD, ITfActiveLanguageProfileNotifySink, ITfCategoryMgr,
+    ITfCompartment, ITfCompartmentEventSink, ITfCompartmentMgr, ITfContext, ITfDisplayAttributeProvider,
+    ITfInputProcessorProfileMgr, ITfKeyEventSink, ITfKeyEventSink_Impl, ITfKeystrokeMgr, ITfSource, ITfTextEditSink,
+    ITfTextInputProcessor_Impl, ITfTextInputProcessorEx, ITfTextInputProcessorEx_Impl, ITfThreadMgr,
+    ITfThreadMgrEventSink, TF_CONVERSIONMODE_NATIVE, TF_INVALID_COOKIE, TF_TMAE_SECUREMODE,
 };
 use windows_core::{BOOL, GUID, IUnknown, IUnknownImpl, Interface, Ref, Result, implement};
 
@@ -135,40 +131,30 @@ impl TextService_Impl {
                     self.thread_mgr_cookie.set(cookie);
                 }
                 let profile_sink: ITfActiveLanguageProfileNotifySink = this.cast()?;
-                if let Ok(cookie) =
-                    source.AdviseSink(&ITfActiveLanguageProfileNotifySink::IID, &profile_sink)
-                {
+                if let Ok(cookie) = source.AdviseSink(&ITfActiveLanguageProfileNotifySink::IID, &profile_sink) {
                     self.profile_cookie.set(cookie);
                 }
             }
 
             if let Ok(compartments) = tm.cast::<ITfCompartmentMgr>() {
-                if let Ok(openclose) =
-                    compartments.GetCompartment(&GUID_COMPARTMENT_KEYBOARD_OPENCLOSE)
-                {
+                if let Ok(openclose) = compartments.GetCompartment(&GUID_COMPARTMENT_KEYBOARD_OPENCLOSE) {
                     let _ = openclose.SetValue(tid, &VARIANT::from(1i32));
                     if let Ok(source) = openclose.cast::<ITfSource>() {
                         let sink: ITfCompartmentEventSink = this.cast()?;
-                        if let Ok(cookie) = source.AdviseSink(&ITfCompartmentEventSink::IID, &sink)
-                        {
+                        if let Ok(cookie) = source.AdviseSink(&ITfCompartmentEventSink::IID, &sink) {
                             self.openclose_cookie.set(cookie);
                         }
                     }
                     *self.openclose.borrow_mut() = Some(openclose);
                 }
-                if let Ok(conversion) =
-                    compartments.GetCompartment(&GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION)
-                {
-                    let _ =
-                        conversion.SetValue(tid, &VARIANT::from(TF_CONVERSIONMODE_NATIVE as i32));
+                if let Ok(conversion) = compartments.GetCompartment(&GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION) {
+                    let _ = conversion.SetValue(tid, &VARIANT::from(TF_CONVERSIONMODE_NATIVE as i32));
                 }
             }
 
-            if let Ok(categories) = CoCreateInstance::<_, ITfCategoryMgr>(
-                &CLSID_TF_CategoryMgr,
-                None,
-                CLSCTX_INPROC_SERVER,
-            ) && let Ok(atom) = categories.RegisterGUID(&super::GUID_DISPLAY_ATTR_INPUT)
+            if let Ok(categories) =
+                CoCreateInstance::<_, ITfCategoryMgr>(&CLSID_TF_CategoryMgr, None, CLSCTX_INPROC_SERVER)
+                && let Ok(atom) = categories.RegisterGUID(&super::GUID_DISPLAY_ATTR_INPUT)
             {
                 self.shared.set_attr_atom(atom);
             }
@@ -237,10 +223,7 @@ impl TextService_Impl {
             let Ok(mgr) = ctx.cast::<ITfCompartmentMgr>() else {
                 return false;
             };
-            for guid in [
-                &GUID_COMPARTMENT_KEYBOARD_DISABLED,
-                &GUID_COMPARTMENT_EMPTYCONTEXT,
-            ] {
+            for guid in [&GUID_COMPARTMENT_KEYBOARD_DISABLED, &GUID_COMPARTMENT_EMPTYCONTEXT] {
                 if let Ok(c) = mgr.GetCompartment(guid)
                     && let Ok(v) = c.GetValue()
                     && let Ok(n) = i32::try_from(&v)
@@ -279,10 +262,7 @@ impl TextService_Impl {
         }
         let session_id = self.client.borrow().session_id();
         if self.shared.take_server_stale() {
-            let _ = self
-                .client
-                .borrow_mut()
-                .request(&ClientMessage::Reset { session_id });
+            let _ = self.client.borrow_mut().request(&ClientMessage::Reset { session_id });
         }
         let reply = self.client.borrow_mut().request(&ClientMessage::Key {
             session_id,
@@ -368,8 +348,7 @@ impl TextService_Impl {
         }
         let Some(ctx) = ctx else { return };
         let this: IUnknown = self.to_interface();
-        let (Ok(source), Ok(sink)) = (ctx.cast::<ITfSource>(), this.cast::<ITfTextEditSink>())
-        else {
+        let (Ok(source), Ok(sink)) = (ctx.cast::<ITfSource>(), this.cast::<ITfTextEditSink>()) else {
             return;
         };
         // SAFETY: COM call on the STA thread with a live context.
@@ -388,10 +367,7 @@ impl TextService_Impl {
         if let Some(c) = self.openclose.borrow().as_ref() {
             // SAFETY: compartment write on our own client id.
             unsafe {
-                let _ = c.SetValue(
-                    self.client_id.get(),
-                    &VARIANT::from(if chinese { 1i32 } else { 0 }),
-                );
+                let _ = c.SetValue(self.client_id.get(), &VARIANT::from(if chinese { 1i32 } else { 0 }));
             }
         }
     }
@@ -423,11 +399,7 @@ impl TextService_Impl {
             _ => {
                 // No host: toggle locally so English mode still works.
                 let chinese = !self.chinese_mode.get();
-                self.sync_mode(if chinese {
-                    Mode::Chinese
-                } else {
-                    Mode::English
-                });
+                self.sync_mode(if chinese { Mode::Chinese } else { Mode::English });
                 true
             }
         }
@@ -470,10 +442,7 @@ impl TextService_Impl {
         // SAFETY: key state queries.
         unsafe {
             let down = |k: i32| GetKeyState(k) < 0;
-            !(down(VK_CONTROL.0 as i32)
-                || down(VK_MENU.0 as i32)
-                || down(VK_LWIN.0 as i32)
-                || down(VK_RWIN.0 as i32))
+            !(down(VK_CONTROL.0 as i32) || down(VK_MENU.0 as i32) || down(VK_LWIN.0 as i32) || down(VK_RWIN.0 as i32))
         }
     }
 }
@@ -494,9 +463,7 @@ impl ITfTextInputProcessorEx_Impl for TextService_Impl {
         let Some(tm) = ptim.as_ref() else {
             return Err(E_INVALIDARG.into());
         };
-        guarded("ActivateEx", Err(E_INVALIDARG.into()), || {
-            self.activate(tm, tid, flags)
-        })
+        guarded("ActivateEx", Err(E_INVALIDARG.into()), || self.activate(tm, tid, flags))
     }
 }
 
@@ -511,10 +478,7 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
                 self.shared.finish_as_is();
                 self.shared.set_predicting(false);
                 let session_id = self.client.borrow().session_id();
-                let _ = self
-                    .client
-                    .borrow_mut()
-                    .request(&ClientMessage::Reset { session_id });
+                let _ = self.client.borrow_mut().request(&ClientMessage::Reset { session_id });
             } else if self.shared.is_predicting() {
                 self.dismiss();
             }
@@ -522,12 +486,7 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         Ok(())
     }
 
-    fn OnTestKeyDown(
-        &self,
-        pic: Ref<'_, ITfContext>,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Result<BOOL> {
+    fn OnTestKeyDown(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, lparam: LPARAM) -> Result<BOOL> {
         Ok(guarded("OnTestKeyDown", FALSE, || {
             let Some(ctx) = pic.as_ref() else {
                 return FALSE;
@@ -536,11 +495,7 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
             if is_shift(ev.vk) {
                 return FALSE;
             }
-            if self.would_eat(ctx, &ev) {
-                TRUE
-            } else {
-                FALSE
-            }
+            if self.would_eat(ctx, &ev) { TRUE } else { FALSE }
         }))
     }
 
@@ -555,28 +510,17 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
                 return FALSE;
             }
             self.shift_tap.set(false);
-            if self.handle_key(ctx, ev) {
-                TRUE
-            } else {
-                FALSE
-            }
+            if self.handle_key(ctx, ev) { TRUE } else { FALSE }
         }))
     }
 
-    fn OnTestKeyUp(
-        &self,
-        _pic: Ref<'_, ITfContext>,
-        wparam: WPARAM,
-        _lparam: LPARAM,
-    ) -> Result<BOOL> {
+    fn OnTestKeyUp(&self, _pic: Ref<'_, ITfContext>, wparam: WPARAM, _lparam: LPARAM) -> Result<BOOL> {
         let vk = wparam.0 as u32;
-        Ok(
-            if is_shift(vk) && self.shift_tap.get() && self.would_toggle() {
-                TRUE
-            } else {
-                FALSE
-            },
-        )
+        Ok(if is_shift(vk) && self.shift_tap.get() && self.would_toggle() {
+            TRUE
+        } else {
+            FALSE
+        })
     }
 
     fn OnKeyUp(&self, pic: Ref<'_, ITfContext>, wparam: WPARAM, _lparam: LPARAM) -> Result<BOOL> {

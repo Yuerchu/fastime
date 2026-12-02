@@ -161,13 +161,12 @@ fn umlaut_after_palatal(initial: &str, final_spelling: &str) -> String {
 /// The role of a bopomofo symbol, or `None` for anything else.
 pub fn zhuyin_role(sym: ZhuyinSymbol) -> Option<ZhuyinRole> {
     match sym {
-        'ㄅ' | 'ㄆ' | 'ㄇ' | 'ㄈ' | 'ㄉ' | 'ㄊ' | 'ㄋ' | 'ㄌ' | 'ㄍ' | 'ㄎ' | 'ㄏ' | 'ㄐ'
-        | 'ㄑ' | 'ㄒ' | 'ㄓ' | 'ㄔ' | 'ㄕ' | 'ㄖ' | 'ㄗ' | 'ㄘ' | 'ㄙ' => {
-            Some(ZhuyinRole::Initial)
-        }
+        'ㄅ' | 'ㄆ' | 'ㄇ' | 'ㄈ' | 'ㄉ' | 'ㄊ' | 'ㄋ' | 'ㄌ' | 'ㄍ' | 'ㄎ' | 'ㄏ' | 'ㄐ' | 'ㄑ' | 'ㄒ' | 'ㄓ'
+        | 'ㄔ' | 'ㄕ' | 'ㄖ' | 'ㄗ' | 'ㄘ' | 'ㄙ' => Some(ZhuyinRole::Initial),
         'ㄧ' | 'ㄨ' | 'ㄩ' => Some(ZhuyinRole::Medial),
-        'ㄚ' | 'ㄛ' | 'ㄜ' | 'ㄝ' | 'ㄞ' | 'ㄟ' | 'ㄠ' | 'ㄡ' | 'ㄢ' | 'ㄣ' | 'ㄤ' | 'ㄥ'
-        | 'ㄦ' => Some(ZhuyinRole::Final),
+        'ㄚ' | 'ㄛ' | 'ㄜ' | 'ㄝ' | 'ㄞ' | 'ㄟ' | 'ㄠ' | 'ㄡ' | 'ㄢ' | 'ㄣ' | 'ㄤ' | 'ㄥ' | 'ㄦ' => {
+            Some(ZhuyinRole::Final)
+        }
         'ˊ' | 'ˇ' | 'ˋ' | '˙' | ' ' => Some(ZhuyinRole::Tone),
         _ => None,
     }
@@ -177,10 +176,7 @@ pub fn zhuyin_role(sym: ZhuyinSymbol) -> Option<ZhuyinRole> {
 /// map to the tone marks, with the first tone on space (`' '`). Keys not in the
 /// layout return `None`.
 pub fn zhuyin_symbol_for_key(key: char) -> Option<ZhuyinSymbol> {
-    zhuyin_key_layout()
-        .iter()
-        .find(|(k, _)| *k == key)
-        .map(|(_, s)| *s)
+    zhuyin_key_layout().iter().find(|(k, _)| *k == key).map(|(_, s)| *s)
 }
 
 /// The whole layout as `(key, symbol)` pairs, in keyboard order.

@@ -28,8 +28,8 @@ pub const MAX_SYLLABLE_LEN: usize = 6;
 /// The 23 initials a syllable may start with. `y` and `w` are included because a
 /// typist abbreviating `yi` or `wo` types those letters, whatever phonology says.
 pub const INITIALS: [&str; 23] = [
-    "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "zh", "ch", "sh", "r",
-    "z", "c", "s", "y", "w",
+    "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "zh", "ch", "sh", "r", "z", "c", "s", "y",
+    "w",
 ];
 
 /// The syllable inventory with the lookups the parser and the importer need.
@@ -48,11 +48,7 @@ pub struct SyllableTable {
 impl SyllableTable {
     /// Builds the table from the embedded list. Cheap; callers keep one and share it.
     pub fn new() -> Self {
-        let syllables: Vec<&'static str> = PINYIN_TABLE
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .collect();
+        let syllables: Vec<&'static str> = PINYIN_TABLE.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
         let mut index = HashMap::with_capacity(syllables.len());
         let mut prefixes = HashMap::new();
         for (i, s) in syllables.iter().enumerate() {
@@ -61,17 +57,11 @@ impl SyllableTable {
                 prefixes.insert(&s[..end], ());
             }
         }
-        let zhuyin_of: Vec<String> = syllables
-            .iter()
-            .map(|s| zhuyin::pinyin_to_zhuyin(s))
-            .collect();
+        let zhuyin_of: Vec<String> = syllables.iter().map(|s| zhuyin::pinyin_to_zhuyin(s)).collect();
         let mut pinyin_of_zhuyin = HashMap::with_capacity(syllables.len());
         for (i, z) in zhuyin_of.iter().enumerate() {
             let previous = pinyin_of_zhuyin.insert(z.clone(), i as u16);
-            debug_assert!(
-                previous.is_none(),
-                "two syllables map to the same zhuyin: {z}"
-            );
+            debug_assert!(previous.is_none(), "two syllables map to the same zhuyin: {z}");
         }
         let sha256 = {
             use sha2::Digest;
@@ -200,9 +190,7 @@ impl SyllableTable {
 
     /// The pinyin syllable a complete toneless zhuyin spelling stands for.
     pub fn pinyin_of_zhuyin(&self, zhuyin: &str) -> Option<&'static str> {
-        self.pinyin_of_zhuyin
-            .get(zhuyin)
-            .map(|&id| self.syllables[id as usize])
+        self.pinyin_of_zhuyin.get(zhuyin).map(|&id| self.syllables[id as usize])
     }
 
     /// `true` when `zhuyin` is a proper prefix of some syllable's zhuyin
@@ -276,10 +264,7 @@ mod tests {
         assert!(t.contains("lve"));
         assert!(!t.contains("lue"));
         assert!(!t.contains("v"));
-        assert_eq!(
-            t.syllables().iter().map(|s| s.len()).max(),
-            Some(MAX_SYLLABLE_LEN)
-        );
+        assert_eq!(t.syllables().iter().map(|s| s.len()).max(), Some(MAX_SYLLABLE_LEN));
     }
 
     #[test]
@@ -335,11 +320,7 @@ mod tests {
         for s in t.syllables() {
             let z = t.zhuyin_of(s).unwrap();
             assert!(!z.is_empty(), "{s} has no zhuyin");
-            assert_eq!(
-                t.pinyin_of_zhuyin(z),
-                Some(*s),
-                "{s} → {z} does not come back"
-            );
+            assert_eq!(t.pinyin_of_zhuyin(z), Some(*s), "{s} → {z} does not come back");
         }
         assert_eq!(t.zhuyin_of("zhong"), Some("ㄓㄨㄥ"));
         assert_eq!(t.zhuyin_of("ni"), Some("ㄋㄧ"));

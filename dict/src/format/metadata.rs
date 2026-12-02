@@ -136,12 +136,7 @@ pub(crate) fn defaults_for_kind(kind: DictKind) -> (Vec<String>, Vec<String>) {
         DictKind::Latin => (vec!["en".into()], vec!["pinyin".into(), "english".into()]),
         DictKind::Mixed => (
             vec!["zh-Hans".into(), "en".into()],
-            vec![
-                "pinyin".into(),
-                "zhuyin".into(),
-                "grid".into(),
-                "english".into(),
-            ],
+            vec!["pinyin".into(), "zhuyin".into(), "grid".into(), "english".into()],
         ),
         DictKind::Symbol => (Vec::new(), Vec::new()),
     }

@@ -45,11 +45,7 @@ fn append_to_file(line: &str) {
         return;
     }
     let path = dir.join(format!("tsf-{}.log", std::process::id()));
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(f, "{line}");
     }
 }

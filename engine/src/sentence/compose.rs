@@ -35,9 +35,7 @@ use std::collections::{HashMap, HashSet};
 use fastime_dict::{DictSet, Hit, LookupLimits};
 use fastime_proto::{PreeditKind, PreeditSegment};
 
-use crate::lattice::{
-    Lattice, MAX_HITS_PER_INCOMPLETE_SPAN, MAX_HITS_PER_SPAN, SpanCache, build_lattice,
-};
+use crate::lattice::{Lattice, MAX_HITS_PER_INCOMPLETE_SPAN, MAX_HITS_PER_SPAN, SpanCache, build_lattice};
 use crate::learn::{Context, Learner, SENTENCE_START};
 use crate::query::{Candidate, CandidateSource, Engine, Query, QueryContext};
 use crate::scheme::InputScheme;
@@ -118,15 +116,7 @@ pub fn query(
     // tokens there are Chinese initials/finals, never English words.
     let (candidates, has_exact) = if scheme == InputScheme::Pinyin {
         latin_prefix(keys)
-            .map(|prefix| {
-                latin_group(
-                    prefix,
-                    lattice.len,
-                    engine.dicts(),
-                    engine.limits(),
-                    !chinese_holds,
-                )
-            })
+            .map(|prefix| latin_group(prefix, lattice.len, engine.dicts(), engine.limits(), !chinese_holds))
             .unwrap_or((Vec::new(), false))
     } else {
         (Vec::new(), false)
@@ -141,15 +131,7 @@ pub fn query(
     } else {
         parser.preedit(keys, &segmentation)
     };
-    let candidates = assemble(
-        keys,
-        &lattice,
-        &readings,
-        &full,
-        learner,
-        context.hints,
-        latin,
-    );
+    let candidates = assemble(keys, &lattice, &readings, &full, learner, context.hints, latin);
     Query {
         keys: keys.to_string(),
         segmentation,
@@ -189,11 +171,7 @@ pub(crate) fn search(lattice: &Lattice, learner: &dyn Learner, penalty: f64) -> 
                 for state in &states {
                     let (prev2, prev) = context_of(&state.words);
                     let step =
-                        learner
-                            .ngram()
-                            .blend(Context::of(prev2, prev), &hit.text, hit.log_prob)
-                            + bonus
-                            - penalty;
+                        learner.ngram().blend(Context::of(prev2, prev), &hit.text, hit.log_prob) + bonus - penalty;
                     let mut words = state.words.clone();
                     words.push((hit.text.clone(), hit.code.clone()));
                     beams[span.end].push(Reading {
@@ -221,11 +199,7 @@ fn context_of(words: &[(String, String)]) -> (Option<&str>, &str) {
 
 /// Best first, one state per (last word, previous word), at most `BEAM_WIDTH`.
 fn prune(states: &mut Vec<Reading>) {
-    states.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    states.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
     let mut seen: HashSet<(&str, &str)> = HashSet::new();
     let mut keep = Vec::with_capacity(BEAM_WIDTH.min(states.len()));
     for (i, s) in states.iter().enumerate() {
@@ -255,11 +229,7 @@ pub(crate) struct FullWord<'l> {
 }
 
 /// Words covering the whole input, best first.
-fn full_words<'l>(
-    lattice: &'l Lattice,
-    learner: &dyn Learner,
-    hints: &[String],
-) -> Vec<FullWord<'l>> {
+fn full_words<'l>(lattice: &'l Lattice, learner: &dyn Learner, hints: &[String]) -> Vec<FullWord<'l>> {
     let mut full: Vec<FullWord<'l>> = lattice
         .full_spans()
         .flat_map(|span| {
@@ -491,11 +461,7 @@ fn assemble(
     // prefix characters those syllables would offer (`pe ni s` → 配额你是).
     if !latin.confident {
         // c. Sentence readings; a one-word reading is that word, already above.
-        for r in readings
-            .iter()
-            .filter(|r| r.words.len() >= 2)
-            .take(SENTENCE_READINGS)
-        {
+        for r in readings.iter().filter(|r| r.words.len() >= 2).take(SENTENCE_READINGS) {
             let candidate = Candidate {
                 text: r.text(),
                 score: r.score,
@@ -588,10 +554,7 @@ mod tests {
         assert_eq!(texts(&q)[0], "你好");
         assert_eq!(q.candidates[0].source, CandidateSource::Dict);
         assert_eq!(q.candidates[0].consumed, 5);
-        assert_eq!(
-            q.candidates[0].words,
-            vec![("你好".to_string(), "ni hao".to_string())]
-        );
+        assert_eq!(q.candidates[0].words, vec![("你好".to_string(), "ni hao".to_string())]);
         // The prefix word follows, consuming only its own keys.
         let ni = q
             .candidates
@@ -599,13 +562,7 @@ mod tests {
             .find(|c| c.text == "你")
             .expect("你 offered as a prefix");
         assert_eq!(ni.consumed, 2);
-        assert_eq!(
-            q.preedit
-                .iter()
-                .map(|s| s.text.as_str())
-                .collect::<String>(),
-            "ni hao"
-        );
+        assert_eq!(q.preedit.iter().map(|s| s.text.as_str()).collect::<String>(), "ni hao");
     }
 
     /// Found on the device: the span cache cut every span to the beam's six,
@@ -663,19 +620,11 @@ mod tests {
 
     #[test]
     fn personal_bigram_flips_near_tie() {
-        let rows = &[
-            ("wo", "我", 5000),
-            ("xiang", "想", 1000),
-            ("xiang", "相", 1001),
-        ];
+        let rows = &[("wo", "我", 5000), ("xiang", "想", 1000), ("xiang", "相", 1001)];
         let (_dir, engine) = engine(rows);
         let mut learner = MemoryLearner::new();
         let q = ask(&engine, "woxiang", &learner);
-        assert_eq!(
-            texts(&q)[0],
-            "我相",
-            "the static tie-break, before any history"
-        );
+        assert_eq!(texts(&q)[0], "我相", "the static tie-break, before any history");
         for _ in 0..4 {
             learner.record_transition(Context::after("我"), "想", 1);
         }
@@ -704,10 +653,7 @@ mod tests {
             *self.choices.entry((keys.into(), text.into())).or_default() += 1;
         }
         fn choice_weight(&self, keys: &str, text: &str) -> u32 {
-            self.choices
-                .get(&(keys.into(), text.into()))
-                .copied()
-                .unwrap_or(0)
+            self.choices.get(&(keys.into(), text.into())).copied().unwrap_or(0)
         }
         fn unrecord_choice(&mut self, keys: &str, text: &str) {
             self.choices.remove(&(keys.into(), text.into()));
@@ -776,20 +722,13 @@ mod tests {
         assert_eq!(q.preedit[0].text, "nihao1");
         let q = ask(&engine, "hello", &MemoryLearner::new());
         assert_eq!(q.candidates[0].text, "hello", "{:?}", texts(&q));
-        assert_eq!(
-            q.candidates[0].consumed, 5,
-            "typed latin consumes the whole input"
-        );
+        assert_eq!(q.candidates[0].consumed, 5, "typed latin consumes the whole input");
         assert!(
             q.preedit.iter().any(|s| s.kind == PreeditKind::Separator),
             "an unknown spelling is still 分词: {:?}",
             q.preedit
         );
-        assert!(
-            ask(&engine, "", &MemoryLearner::new())
-                .candidates
-                .is_empty()
-        );
+        assert!(ask(&engine, "", &MemoryLearner::new()).candidates.is_empty());
     }
 
     /// Found on the device: `penis` led, but the preedit was still `pe ni s`
@@ -836,18 +775,11 @@ mod tests {
         let offered = texts(&q);
         assert_eq!(offered[0], "exam", "{offered:?}");
         assert_eq!(q.preedit[0].text, "exam");
-        assert!(
-            offered.contains(&"example"),
-            "completion missing: {offered:?}"
-        );
+        assert!(offered.contains(&"example"), "completion missing: {offered:?}");
         let q = ask(&engine, "github", &MemoryLearner::new());
         assert_eq!(q.candidates[0].text, "GitHub", "{:?}", texts(&q));
         assert!(
-            texts(&q)
-                .iter()
-                .filter(|t| t.eq_ignore_ascii_case("github"))
-                .count()
-                == 1,
+            texts(&q).iter().filter(|t| t.eq_ignore_ascii_case("github")).count() == 1,
             "exact GitHub is not duplicated as github: {:?}",
             texts(&q)
         );
@@ -922,13 +854,7 @@ mod tests {
             ));
             req.texts
                 .iter()
-                .map(|t| {
-                    if *t == self.text {
-                        self.boost
-                    } else {
-                        -self.boost
-                    }
-                })
+                .map(|t| if *t == self.text { self.boost } else { -self.boost })
                 .collect()
         }
     }
@@ -1010,13 +936,7 @@ mod tests {
                 right: "",
                 hints: &hints,
             };
-            engine.query_with(
-                keys,
-                InputScheme::Pinyin,
-                &learner,
-                &mut SpanCache::new(),
-                &ctx,
-            )
+            engine.query_with(keys, InputScheme::Pinyin, &learner, &mut SpanCache::new(), &ctx)
         };
         assert_eq!(texts(&ask(&engine, "xiangcai", &learner))[0], "想猜");
         assert_eq!(texts(&with("xiangcai"))[0], "香菜");
@@ -1028,12 +948,7 @@ mod tests {
     fn zhuyin_query_matches_pinyin_query() {
         let (_dir, engine) = engine(NIHAO_ROWS);
         let learner = MemoryLearner::new();
-        let zhuyin = engine.query(
-            "su3cl3",
-            InputScheme::Zhuyin,
-            &learner,
-            &mut SpanCache::new(),
-        );
+        let zhuyin = engine.query("su3cl3", InputScheme::Zhuyin, &learner, &mut SpanCache::new());
         let pinyin = ask(&engine, "nihao", &learner);
         assert_eq!(texts(&zhuyin)[0], "你好");
         // Pinyin also reads `nih` + `ao` (你很 for a prefix); the tones make
@@ -1047,11 +962,7 @@ mod tests {
         };
         assert_eq!(full(&zhuyin), full(&pinyin));
         assert_eq!(
-            zhuyin
-                .preedit
-                .iter()
-                .map(|s| s.text.as_str())
-                .collect::<String>(),
+            zhuyin.preedit.iter().map(|s| s.text.as_str()).collect::<String>(),
             "ㄋㄧˇ ㄏㄠˇ"
         );
         assert_eq!(zhuyin.candidates[0].consumed, 6);
@@ -1093,17 +1004,8 @@ mod tests {
 
         // In Grid: `d` + `w` (u) + `e` + `-n` (\u{E00C}) or `d` + `w` + `ng` (\u{E005}) = dun,
         // and `\u{02C9}` (ˉ) = tone 1.
-        let untoned = engine.query(
-            "dw\u{E005}",
-            InputScheme::Grid,
-            &learner,
-            &mut SpanCache::new(),
-        );
-        assert_eq!(
-            texts(&untoned)[0],
-            "顿",
-            "without tone, higher-freq 顿 leads"
-        );
+        let untoned = engine.query("dw\u{E005}", InputScheme::Grid, &learner, &mut SpanCache::new());
+        assert_eq!(texts(&untoned)[0], "顿", "without tone, higher-freq 顿 leads");
 
         fn full_texts(q: &Query) -> Vec<&str> {
             let n = q.keys.chars().count();
@@ -1114,12 +1016,7 @@ mod tests {
                 .collect()
         }
 
-        let tone1_pinyin_habit = engine.query(
-            "dw\u{E005}\u{02C9}",
-            InputScheme::Grid,
-            &learner,
-            &mut SpanCache::new(),
-        );
+        let tone1_pinyin_habit = engine.query("dw\u{E005}\u{02C9}", InputScheme::Grid, &learner, &mut SpanCache::new());
         assert_eq!(texts(&tone1_pinyin_habit)[0], "蹲");
         assert_eq!(
             full_texts(&tone1_pinyin_habit),

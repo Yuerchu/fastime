@@ -137,8 +137,7 @@ impl CommitChain {
     /// A piece of the buffer was selected: `keys` consumed, `text` chosen.
     pub fn piece_selected(&mut self, keys: &str, text: &str, code: &str) {
         self.buffer_keys.push_str(keys);
-        self.buffer_pieces
-            .push((text.to_string(), code.to_string()));
+        self.buffer_pieces.push((text.to_string(), code.to_string()));
     }
 
     /// The buffer is finished. Returns the whole key string and the joined
@@ -196,12 +195,7 @@ impl Recent {
     /// just dropped. Erased records that do not match are dropped too: the
     /// person is typing something new.
     pub fn resolve_retype(&mut self, keys: &str, text: &str, learner: &mut dyn Learner) {
-        let erased: Vec<CommitRecord> = self
-            .records
-            .iter()
-            .filter(|r| r.is_erased())
-            .cloned()
-            .collect();
+        let erased: Vec<CommitRecord> = self.records.iter().filter(|r| r.is_erased()).cloned().collect();
         self.records.retain(|r| !r.is_erased());
         for r in erased {
             let same_keys = r.keys.starts_with(keys) || keys.starts_with(&r.keys);

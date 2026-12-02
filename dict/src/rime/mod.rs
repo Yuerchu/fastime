@@ -103,12 +103,7 @@ impl SkipCounts {
     /// Rows lost to every reason together. `bad_weight` is not among them:
     /// those rows are imported, at weight 0.
     pub fn total(&self) -> u64 {
-        self.no_code
-            + self.invalid_syllable
-            + self.unspaced_code
-            + self.empty_text
-            + self.ascii_text
-            + self.malformed
+        self.no_code + self.invalid_syllable + self.unspaced_code + self.empty_text + self.ascii_text + self.malformed
     }
 
     pub fn add(&mut self, other: &SkipCounts) {

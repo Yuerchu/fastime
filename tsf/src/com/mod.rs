@@ -15,9 +15,7 @@ pub mod service;
 
 use std::sync::atomic::{AtomicIsize, AtomicPtr, Ordering};
 
-use windows::Win32::Foundation::{
-    CLASS_E_CLASSNOTAVAILABLE, E_INVALIDARG, HINSTANCE, HMODULE, S_FALSE, S_OK, TRUE,
-};
+use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, E_INVALIDARG, HINSTANCE, HMODULE, S_FALSE, S_OK, TRUE};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_core::BOOL;
 use windows_core::{GUID, HRESULT, IUnknown, Interface};
@@ -67,9 +65,7 @@ pub fn module_path() -> Option<std::path::PathBuf> {
     if len == 0 || len >= buf.len() {
         return None;
     }
-    Some(std::path::PathBuf::from(String::from_utf16_lossy(
-        &buf[..len],
-    )))
+    Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len])))
 }
 
 /// The directory the DLL sits in: where the host executable and the icon are.
@@ -80,11 +76,7 @@ pub fn module_dir() -> Option<std::path::PathBuf> {
 const DLL_PROCESS_ATTACH: u32 = 1;
 
 #[unsafe(no_mangle)]
-unsafe extern "system" fn DllMain(
-    hinstance: HMODULE,
-    reason: u32,
-    _reserved: *mut core::ffi::c_void,
-) -> BOOL {
+unsafe extern "system" fn DllMain(hinstance: HMODULE, reason: u32, _reserved: *mut core::ffi::c_void) -> BOOL {
     if reason == DLL_PROCESS_ATTACH {
         DLL_HINSTANCE.store(hinstance.0, Ordering::Relaxed);
     }

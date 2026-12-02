@@ -14,12 +14,11 @@ use std::rc::Rc;
 use fastime_proto::ClientMessage;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::TextServices::{
-    GUID_PROP_INPUTSCOPE, ITfContext, ITfEditSession, ITfEditSession_Impl, ITfInsertAtSelection,
-    TF_ES_READ, TF_IAS_QUERYONLY,
+    GUID_PROP_INPUTSCOPE, ITfContext, ITfEditSession, ITfEditSession_Impl, ITfInsertAtSelection, TF_ES_READ,
+    TF_IAS_QUERYONLY,
 };
 use windows::Win32::UI::TextServices::{
-    IS_ALPHANUMERIC_PIN, IS_NUMERIC_PASSWORD, IS_NUMERIC_PIN, IS_PASSWORD, IS_PRIVATE,
-    ITfInputScope, InputScope,
+    IS_ALPHANUMERIC_PIN, IS_NUMERIC_PASSWORD, IS_NUMERIC_PIN, IS_PASSWORD, IS_PRIVATE, ITfInputScope, InputScope,
 };
 use windows_core::{IUnknown, Interface, Result, implement};
 
@@ -49,15 +48,11 @@ struct PrivacySession {
 impl ITfEditSession_Impl for PrivacySession_Impl {
     fn DoEditSession(&self, ec: u32) -> Result<()> {
         let private =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| is_private(&self.ctx, ec)))
-                .unwrap_or(false);
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| is_private(&self.ctx, ec))).unwrap_or(false);
         let session_id = self.client.borrow().session_id();
         let mut client = self.client.borrow_mut();
         if client.is_connected() {
-            let _ = client.request(&ClientMessage::Focus {
-                session_id,
-                private,
-            });
+            let _ = client.request(&ClientMessage::Focus { session_id, private });
         }
         Ok(())
     }
@@ -95,11 +90,7 @@ fn is_private(ctx: &ITfContext, ec: u32) -> bool {
         list.iter().any(|s| {
             matches!(
                 *s,
-                IS_PASSWORD
-                    | IS_PRIVATE
-                    | IS_NUMERIC_PASSWORD
-                    | IS_NUMERIC_PIN
-                    | IS_ALPHANUMERIC_PIN
+                IS_PASSWORD | IS_PRIVATE | IS_NUMERIC_PASSWORD | IS_NUMERIC_PIN | IS_ALPHANUMERIC_PIN
             )
         })
     }

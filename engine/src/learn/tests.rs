@@ -61,11 +61,7 @@ fn learn_word_bumps_generation_and_user_words() {
     assert!(m.user_words().is_empty());
     let g3 = m.user_words_generation();
     m.forget_word("妮好", "ni hao");
-    assert_eq!(
-        m.user_words_generation(),
-        g3,
-        "forgetting nothing changes nothing"
-    );
+    assert_eq!(m.user_words_generation(), g3, "forgetting nothing changes nothing");
 }
 
 #[test]
@@ -299,8 +295,7 @@ fn io_error_is_returned_not_swallowed() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("not-a-dir");
     std::fs::write(&file, "x").unwrap();
-    let err =
-        FileLearner::open(&file).expect_err("a file where the directory should be is an error");
+    let err = FileLearner::open(&file).expect_err("a file where the directory should be is an error");
     assert_ne!(err.kind(), std::io::ErrorKind::NotFound);
 }
 
@@ -329,10 +324,7 @@ fn flush_writes_only_dirty_tables() {
     let dir = tempfile::tempdir().unwrap();
     let mut f = FileLearner::open(dir.path()).unwrap();
     f.flush();
-    assert!(
-        names(dir.path()).is_empty(),
-        "nothing dirty, nothing written"
-    );
+    assert!(names(dir.path()).is_empty(), "nothing dirty, nothing written");
 
     f.record("好");
     f.flush();
@@ -344,10 +336,7 @@ fn flush_writes_only_dirty_tables() {
     f.record_choice("h", "好");
     f.learn_word("好好", "hao hao");
     f.flush();
-    assert_eq!(
-        names(dir.path()),
-        vec!["user-choices.tsv", "user-words.tsv"]
-    );
+    assert_eq!(names(dir.path()), vec!["user-choices.tsv", "user-words.tsv"]);
 
     f.record_transition(Context::after("很"), "好", 1);
     f.flush();
@@ -372,10 +361,7 @@ fn flush_if_due_waits_for_the_interval_and_drop_flushes() {
         f.record("世界");
     }
     let weights = std::fs::read_to_string(dir.path().join("user.tsv")).unwrap();
-    assert!(
-        weights.contains("世界\t1\n"),
-        "drop flushed what was dirty:\n{weights}"
-    );
+    assert!(weights.contains("世界\t1\n"), "drop flushed what was dirty:\n{weights}");
 }
 
 #[test]
@@ -393,10 +379,7 @@ fn failed_write_keeps_the_table_dirty() {
     std::fs::remove_dir(dir.path().join("user.tsv")).unwrap();
     f.flush();
     let weights = std::fs::read_to_string(dir.path().join("user.tsv")).unwrap();
-    assert!(
-        weights.contains("好\t1\n"),
-        "retried at the next flush:\n{weights}"
-    );
+    assert!(weights.contains("好\t1\n"), "retried at the next flush:\n{weights}");
 }
 
 #[test]
@@ -414,11 +397,7 @@ fn choice_cap_halves() {
         2,
         "a count of four is halved, not dropped"
     );
-    assert_eq!(
-        m.choice_weight("k0", "x"),
-        0,
-        "a count of one reaches zero and goes"
-    );
+    assert_eq!(m.choice_weight("k0", "x"), 0, "a count of one reaches zero and goes");
 }
 
 /// Forgetting a word takes it out of all four tables and leaves what does
@@ -453,11 +432,7 @@ fn erase_takes_a_word_out_of_every_table_and_nothing_else() {
     assert_eq!(m.choice_weight("nh", "你好"), 1);
     assert_eq!(m.ngram().bigram_count("说", "你好"), 3);
     assert_eq!(m.ngram().trigram_count("我", "说", "你好"), 3);
-    assert_eq!(
-        m.ngram().bigram_count("的", "天气"),
-        1,
-        "its bigram is still a fact"
-    );
+    assert_eq!(m.ngram().bigram_count("的", "天气"), 1, "its bigram is still a fact");
 }
 
 #[test]
@@ -511,8 +486,5 @@ not a row
     let read = FileLearner::read(dir.path()).unwrap();
     assert_eq!(read.weight("好"), 3);
     drop(read);
-    assert_eq!(
-        std::fs::read_to_string(dir.path().join("user.tsv")).unwrap(),
-        before
-    );
+    assert_eq!(std::fs::read_to_string(dir.path().join("user.tsv")).unwrap(), before);
 }

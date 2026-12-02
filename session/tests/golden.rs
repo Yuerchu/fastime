@@ -118,11 +118,7 @@ impl Rig {
     }
 
     fn candidates(&self, out: &KeyOutcome) -> Vec<String> {
-        out.frame
-            .candidates
-            .iter()
-            .map(|c| c.text.clone())
-            .collect()
+        out.frame.candidates.iter().map(|c| c.text.clone()).collect()
     }
 }
 
@@ -176,10 +172,7 @@ fn enter_commits_raw_pinyin_without_learning() {
 fn initials_produce_candidates_from_the_second_key() {
     let mut r = Rig::new(InputScheme::Pinyin);
     let (_, out) = r.run("n");
-    assert!(
-        !out.frame.candidates.is_empty(),
-        "first key already offers something"
-    );
+    assert!(!out.frame.candidates.is_empty(), "first key already offers something");
     let (_, out) = r.run("h");
     assert!(r.candidates(&out).contains(&"你好".to_string()));
 }
@@ -231,26 +224,17 @@ fn paging_and_highlight() {
     let mut r = Rig::new(InputScheme::Pinyin);
     let (_, first) = r.run("de");
     assert_eq!(first.frame.page, 0);
-    assert!(
-        first.frame.page_count >= 2,
-        "7 readings of de over pages of 5"
-    );
+    assert!(first.frame.page_count >= 2, "7 readings of de over pages of 5");
     let (_, second) = r.run("<pgdn>");
     assert_eq!(second.frame.page, 1);
     let sixth = r.candidates(&second)[0].clone();
     let (committed, _) = r.run("1");
-    assert_eq!(
-        committed, sixth,
-        "1 on the second page is the sixth candidate"
-    );
+    assert_eq!(committed, sixth, "1 on the second page is the sixth candidate");
     let (_, out) = r.run("de<down><down>");
     assert_eq!(out.frame.highlight, 2);
     let third = r.candidates(&out)[2].clone();
     let (committed, _) = r.run("<space>");
-    assert_eq!(
-        committed, third,
-        "space commits the highlighted one, not the first"
-    );
+    assert_eq!(committed, third, "space commits the highlighted one, not the first");
     let (_, out) = r.run("de=");
     assert_eq!(out.frame.page, 1);
     let (_, out) = r.run("-");
@@ -267,10 +251,7 @@ fn backspace_and_escape() {
     assert!(out.frame.is_empty());
     assert!(out.consumed);
     let (_, out) = r.run("<bs>");
-    assert!(
-        !out.consumed,
-        "backspace with nothing composed goes to the application"
-    );
+    assert!(!out.consumed, "backspace with nothing composed goes to the application");
     let (_, out) = r.run("nihao<esc>");
     assert!(out.frame.is_empty());
     assert!(out.consumed);
@@ -302,19 +283,11 @@ fn a_previous_choice_comes_first() {
     let mut r = Rig::new(InputScheme::Pinyin);
     let (_, out) = r.run("nihao");
     let cands = r.candidates(&out);
-    let idx = cands
-        .iter()
-        .position(|c| c == "拟好")
-        .expect("拟好 on page one")
-        + 1;
+    let idx = cands.iter().position(|c| c == "拟好").expect("拟好 on page one") + 1;
     let (committed, _) = r.run(&idx.to_string());
     assert_eq!(committed, "拟好");
     let (_, out) = r.run("nihao");
-    assert_eq!(
-        r.candidates(&out)[0],
-        "拟好",
-        "chosen once, first next time"
-    );
+    assert_eq!(r.candidates(&out)[0], "拟好", "chosen once, first next time");
     r.run("<esc>");
 }
 
@@ -334,11 +307,7 @@ fn undo_reverts_counts_after_erase_and_retype() {
     let cands = r.candidates(&out);
     let idx = cands.iter().position(|c| c == "你好").unwrap() + 1;
     r.run(&idx.to_string());
-    assert_eq!(
-        r.learner.weight("拟好"),
-        0,
-        "the mistaken lesson is taken back"
-    );
+    assert_eq!(r.learner.weight("拟好"), 0, "the mistaken lesson is taken back");
     assert_eq!(r.learner.choice_weight("nihao", "拟好"), 0);
     assert_eq!(r.learner.weight("你好"), 1);
 }
@@ -380,19 +349,13 @@ fn auto_word_after_two_same_buffer_selections() {
         // already in the dictionary; use a pair that is not: 大家 + 好.
         let (_, out) = r.run("dajiahao");
         let cands = r.candidates(&out);
-        let idx = cands
-            .iter()
-            .position(|c| c == "大家")
-            .expect("大家 offered")
-            + 1;
+        let idx = cands.iter().position(|c| c == "大家").expect("大家 offered") + 1;
         r.run(&idx.to_string());
         r.run("<space>");
     }
     let words = r.learner.user_words();
     assert!(
-        words
-            .iter()
-            .any(|w| w.text == "大家好" && w.code == "da jia hao"),
+        words.iter().any(|w| w.text == "大家好" && w.code == "da jia hao"),
         "{words:?}"
     );
     assert_eq!(r.learner.choice_weight("dajiahao", "大家好"), 2);
@@ -424,10 +387,7 @@ fn no_dictionary_shows_a_notice() {
     let ev = fastime_session::keys::printable('n');
     let out = session.handle_key(&engine, &mut learner, ev);
     assert!(out.consumed);
-    assert_eq!(
-        out.frame.notice.as_deref(),
-        Some(fastime_session::NO_DICTIONARY_NOTICE)
-    );
+    assert_eq!(out.frame.notice.as_deref(), Some(fastime_session::NO_DICTIONARY_NOTICE));
     let ev = fastime_session::keys::function(fastime_session::keys::VK_RETURN);
     let out = session.handle_key(&engine, &mut learner, ev);
     assert_eq!(out.commit.as_deref(), Some("n"));
@@ -535,11 +495,7 @@ fn grid_space_after_a_syllable_is_the_first_tone() {
 fn grid_segment_key_breaks_xi_an() {
     let mut r = Rig::new(InputScheme::Grid);
     let (_, out) = r.run("xya<ng>");
-    assert_eq!(
-        r.candidates(&out)[0],
-        "先",
-        "one syllable, and it is commoner"
-    );
+    assert_eq!(r.candidates(&out)[0], "先", "one syllable, and it is commoner");
     r.run("<esc>");
     let (_, out) = r.run("xy'a<ng>");
     assert_eq!(r.candidates(&out)[0], "西安", "the break forbids xian");
@@ -716,11 +672,7 @@ fn listening_rig() -> (Rig, Arc<Listener>) {
 }
 
 fn last_context(l: &Listener) -> (String, String) {
-    l.last
-        .lock()
-        .unwrap()
-        .clone()
-        .expect("the scorer was asked")
+    l.last.lock().unwrap().clone().expect("the scorer was asked")
 }
 
 #[test]
@@ -744,11 +696,7 @@ fn reported_surroundings_replace_and_reset_clears() {
     r.run("<esc>");
     r.session.reset();
     r.run("wo");
-    assert_eq!(
-        last_context(&l),
-        (String::new(), String::new()),
-        "focus moved on"
-    );
+    assert_eq!(last_context(&l), (String::new(), String::new()), "focus moved on");
 }
 
 #[test]
@@ -760,10 +708,7 @@ fn a_private_session_tells_the_scorer_nothing() {
     r.run("nihao<space>");
     r.run("wo");
     assert_eq!(last_context(&l), (String::new(), String::new()));
-    assert!(
-        l.hints.lock().unwrap().is_empty(),
-        "no memory hints in a private field"
-    );
+    assert!(l.hints.lock().unwrap().is_empty(), "no memory hints in a private field");
     // Leaving private mode does not bring back what was typed inside it.
     r.session.set_private(false);
     r.run("<esc>wo");
@@ -776,10 +721,7 @@ fn left_context_is_bounded() {
     let long: String = std::iter::repeat_n('字', 200).collect();
     r.session.set_surrounding(&long, "");
     r.run("wo");
-    assert_eq!(
-        last_context(&l).0.chars().count(),
-        fastime_session::LEFT_CONTEXT_CHARS
-    );
+    assert_eq!(last_context(&l).0.chars().count(), fastime_session::LEFT_CONTEXT_CHARS);
 }
 
 /// A long press sends a precise key: it reads one of what the shared key
@@ -848,18 +790,10 @@ fn inserted_text_commits_the_candidate_and_is_not_mapped() {
         "a half-width comma stays half-width"
     );
     assert!(out.consumed && out.frame.is_empty());
-    assert_eq!(
-        r.learner.weight("你好"),
-        1,
-        "the candidate is learned like any commit"
-    );
+    assert_eq!(r.learner.weight("你好"), 1, "the candidate is learned like any commit");
 
     let out = r.insert("……");
-    assert_eq!(
-        out.commit.as_deref(),
-        Some("……"),
-        "nothing composing: the text alone"
-    );
+    assert_eq!(out.commit.as_deref(), Some("……"), "nothing composing: the text alone");
     assert!(out.consumed);
 }
 
@@ -1110,18 +1044,12 @@ fn english_pending_space_is_cleared_by_insert_and_cursor_jump_but_kept_on_echo()
             .iter()
             .position(|c| c.text == "hello")
             .expect("hello candidate");
-        assert_eq!(
-            session.choose(&engine, learner, idx).commit.as_deref(),
-            Some("hello")
-        );
+        assert_eq!(session.choose(&engine, learner, idx).commit.as_deref(), Some("hello"));
     };
 
     // 1) Pick "hello" -> sets pending_space; direct insert("@") must clear it.
     pick_hello(&mut session, &mut learner);
-    assert_eq!(
-        session.insert(&engine, &mut learner, "@").commit.as_deref(),
-        Some("@")
-    );
+    assert_eq!(session.insert(&engine, &mut learner, "@").commit.as_deref(), Some("@"));
     let next = session.handle_key(&engine, &mut learner, fastime_session::keys::printable('w'));
     assert_eq!(
         next.commit, None,

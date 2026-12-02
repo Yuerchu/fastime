@@ -1,0 +1,2 @@
+# Match Meridian baseline (120-column line width) so cross-workspace cargo fmt agrees.
+max_width = 120

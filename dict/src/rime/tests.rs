@@ -15,12 +15,7 @@ fn write(dir: &Path, rel: &str, content: &str) -> PathBuf {
 }
 
 fn run(source: &Path, dicts: &Path) -> Result<ImportReport, ImportError> {
-    import(
-        source,
-        dicts,
-        &ImportOptions::default(),
-        &SyllableTable::new(),
-    )
+    import(source, dicts, &ImportOptions::default(), &SyllableTable::new())
 }
 
 fn header(name: &str, imports: &[&str]) -> String {
@@ -65,8 +60,7 @@ import_tables:\n  - cn_dicts/8105     # 字表\n  # - cn_dicts/41448  # 大字�
     );
 
     // A version that is not quoted, and a key whose nested map must be stepped over.
-    let (h, _) =
-        split("---\nname: moegirl\nencoder:\n  rules:\n    - xform/a/b/\nversion: 0.0.1\n...\n");
+    let (h, _) = split("---\nname: moegirl\nencoder:\n  rules:\n    - xform/a/b/\nversion: 0.0.1\n...\n");
     let h = h.unwrap();
     assert_eq!(h.version.as_deref(), Some("0.0.1"));
     assert!(h.import_tables.is_empty());
@@ -116,20 +110,13 @@ fn two_column_text_code_rows_get_default_weight() {
     assert_eq!(d.lookup("kong luo luo")[0].freq, 1);
     assert_eq!(d.lookup("e pang gong")[0].freq, 5000);
     assert_eq!(d.lookup("bo bo")[0].freq, 0);
-    assert_eq!(
-        d.lookup("ni hao")[0].freq,
-        1,
-        "an empty weight field is a missing one"
-    );
+    assert_eq!(d.lookup("ni hao")[0].freq, 1, "an empty weight field is a missing one");
     assert_eq!(d.meta().name, "others");
     assert_eq!(d.meta().version, "1");
     assert_eq!(d.meta().license, "UNKNOWN");
     assert_eq!(d.meta().importer_version, IMPORTER_VERSION);
     assert_eq!(d.meta().cache_key, r.cache_key);
-    assert_eq!(
-        d.meta().syllable_table_sha256,
-        SyllableTable::new().sha256()
-    );
+    assert_eq!(d.meta().syllable_table_sha256, SyllableTable::new().sha256());
     assert!(d.meta().created_unix > 0);
     assert!(d.meta().generator.starts_with("fastime-dict "));
 }
@@ -142,8 +129,7 @@ fn invalid_syllables_and_unspaced_codes_are_counted_not_imported() {
     let root = write(
         dir.path(),
         "root.dict.yaml",
-        &(header("root", &[])
-            + "B\tB\nhello\thello\n你好\tnihao\n略\tlue\n\tni\nM1\nNÜ\tNÜ\n你好\tni  hao\n"),
+        &(header("root", &[]) + "B\tB\nhello\thello\n你好\tnihao\n略\tlue\n\tni\nM1\nNÜ\tNÜ\n你好\tni  hao\n"),
     );
     let r = run(&root, &dir.path().join("out")).unwrap();
     let f = &r.files[0];
@@ -153,10 +139,7 @@ fn invalid_syllables_and_unspaced_codes_are_counted_not_imported() {
         f.skipped.ascii_text, 1,
         "B is a single-letter dump; hello is a latin word"
     );
-    assert_eq!(
-        f.skipped.unspaced_code, 1,
-        "nihao is refused, not segmented"
-    );
+    assert_eq!(f.skipped.unspaced_code, 1, "nihao is refused, not segmented");
     assert_eq!(f.skipped.empty_text, 1);
     assert_eq!(f.skipped.malformed, 1);
     assert_eq!(f.accepted, 4);
@@ -164,55 +147,26 @@ fn invalid_syllables_and_unspaced_codes_are_counted_not_imported() {
     let d = DictFile::open(&r.output).unwrap();
     assert_eq!(d.lookup("hello")[0].text, "hello");
     assert_eq!(d.lookup("lve")[0].text, "略");
-    assert_eq!(
-        d.lookup("nv")[0].text,
-        "NÜ",
-        "ü folds to v and the case is lowered"
-    );
-    assert_eq!(
-        d.lookup("ni hao")[0].text,
-        "你好",
-        "runs of spaces collapse"
-    );
+    assert_eq!(d.lookup("nv")[0].text, "NÜ", "ü folds to v and the case is lowered");
+    assert_eq!(d.lookup("ni hao")[0].text, "你好", "runs of spaces collapse");
     assert!(d.lookup("nihao").is_empty());
     assert!(d.lookup("lue").is_empty());
-    assert!(
-        d.lookup("b").is_empty(),
-        "single-letter B is not filed under b"
-    );
+    assert!(d.lookup("b").is_empty(), "single-letter B is not filed under b");
 }
 
 #[test]
 fn import_tables_cycle_is_reported_once() {
     let dir = tempfile::tempdir().unwrap();
-    let root = write(
-        dir.path(),
-        "a.dict.yaml",
-        &(header("a", &["a"]) + "你\tni\t1\n"),
-    );
+    let root = write(dir.path(), "a.dict.yaml", &(header("a", &["a"]) + "你\tni\t1\n"));
     let r = run(&root, &dir.path().join("out")).unwrap();
     assert_eq!(r.files.len(), 2);
     assert_eq!(r.files[1].reason, Some(FileSkip::Cycle));
-    assert_eq!(
-        r.files
-            .iter()
-            .filter(|f| f.reason == Some(FileSkip::Cycle))
-            .count(),
-        1
-    );
+    assert_eq!(r.files.iter().filter(|f| f.reason == Some(FileSkip::Cycle)).count(), 1);
     assert_eq!(r.accepted, 1);
 
     let dir = tempfile::tempdir().unwrap();
-    let a = write(
-        dir.path(),
-        "a.dict.yaml",
-        &(header("a", &["b"]) + "你\tni\t1\n"),
-    );
-    write(
-        dir.path(),
-        "b.dict.yaml",
-        &(header("b", &["a"]) + "好\thao\t1\n"),
-    );
+    let a = write(dir.path(), "a.dict.yaml", &(header("a", &["b"]) + "你\tni\t1\n"));
+    write(dir.path(), "b.dict.yaml", &(header("b", &["a"]) + "好\thao\t1\n"));
     let r = run(&a, &dir.path().join("out")).unwrap();
     assert_eq!(r.files.len(), 3);
     assert_eq!(r.files[0].reason, None);
@@ -238,20 +192,13 @@ fn missing_import_is_reported_and_the_rest_imported() {
     let r = run(&root, &dir.path().join("out")).unwrap();
     assert_eq!(r.files.len(), 3);
     assert_eq!(r.files[1].reason, Some(FileSkip::MissingImport));
-    assert_eq!(
-        r.files[1].path,
-        dir.path().join("cn_dicts").join("missing.dict.yaml")
-    );
+    assert_eq!(r.files[1].path, dir.path().join("cn_dicts").join("missing.dict.yaml"));
     assert_eq!(r.files[2].reason, None);
     assert_eq!(r.files[2].accepted, 1);
     assert_eq!(r.accepted, 2);
     assert_eq!(r.duplicates, 1);
     let d = DictFile::open(&r.output).unwrap();
-    assert_eq!(
-        d.lookup("ni")[0].freq,
-        1,
-        "the root's row came first and wins"
-    );
+    assert_eq!(d.lookup("ni")[0].freq, 1, "the root's row came first and wins");
 
     let missing_root = run(&dir.path().join("nope.dict.yaml"), &dir.path().join("out"));
     assert!(matches!(missing_root, Err(ImportError::NotFound(_))));
@@ -281,23 +228,11 @@ fn cache_key_changes_with_any_imported_file() {
     assert_eq!(k1, cache_key(&[a, b], &table));
 
     let dir = tempfile::tempdir().unwrap();
-    let root = write(
-        dir.path(),
-        "root.dict.yaml",
-        &(header("root", &["b"]) + "你\tni\t1\n"),
-    );
-    write(
-        dir.path(),
-        "b.dict.yaml",
-        &(header("b", &[]) + "好\thao\t1\n"),
-    );
+    let root = write(dir.path(), "root.dict.yaml", &(header("root", &["b"]) + "你\tni\t1\n"));
+    write(dir.path(), "b.dict.yaml", &(header("b", &[]) + "好\thao\t1\n"));
     let out = dir.path().join("out");
     let first = run(&root, &out).unwrap();
-    write(
-        dir.path(),
-        "b.dict.yaml",
-        &(header("b", &[]) + "好\thao\t2\n"),
-    );
+    write(dir.path(), "b.dict.yaml", &(header("b", &[]) + "好\thao\t2\n"));
     let second = run(&root, &out).unwrap();
     assert_ne!(first.cache_key, second.cache_key);
     assert_ne!(first.output, second.output);
@@ -317,40 +252,23 @@ fn cache_hit_reuses_existing_mdict() {
     let first = run(&root, &out).unwrap();
     assert!(!first.cache_hit);
     assert_eq!(first.accepted, 3);
-    let written = std::fs::metadata(&first.output)
-        .unwrap()
-        .modified()
-        .unwrap();
+    let written = std::fs::metadata(&first.output).unwrap().modified().unwrap();
 
     let second = run(&root, &out).unwrap();
     assert!(second.cache_hit);
     assert_eq!(second.output, first.output);
     assert_eq!(second.cache_key, first.cache_key);
     assert_eq!(second.name, "root");
-    assert_eq!(
-        second.accepted, 3,
-        "counts come from the existing file's metadata"
-    );
+    assert_eq!(second.accepted, 3, "counts come from the existing file's metadata");
     assert!(second.files.is_empty());
     assert_eq!(second.skipped.total(), 0);
     assert_eq!(
-        std::fs::metadata(&second.output)
-            .unwrap()
-            .modified()
-            .unwrap(),
+        std::fs::metadata(&second.output).unwrap().modified().unwrap(),
         written,
         "not rewritten"
     );
     assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1);
-    assert!(
-        first
-            .output
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .starts_with("root-")
-    );
+    assert!(first.output.file_name().unwrap().to_str().unwrap().starts_with("root-"));
 
     // A file of the right name that is not a dictionary is rebuilt, not trusted.
     std::fs::write(&first.output, b"garbage").unwrap();
@@ -432,11 +350,7 @@ fn name_comes_from_option_then_header_then_stem() {
     let dir = tempfile::tempdir().unwrap();
     let table = SyllableTable::new();
     let out = dir.path().join("out");
-    let named = write(
-        dir.path(),
-        "x y.dict.yaml",
-        &(header("雾凇 拼音", &[]) + "你\tni\t1\n"),
-    );
+    let named = write(dir.path(), "x y.dict.yaml", &(header("雾凇 拼音", &[]) + "你\tni\t1\n"));
     let r = import(&named, &out, &ImportOptions::default(), &table).unwrap();
     assert_eq!(
         r.name, "_____",
@@ -466,11 +380,7 @@ fn name_comes_from_option_then_header_then_stem() {
 #[test]
 fn import_tables_cannot_leave_the_dictionary_directory() {
     let dir = tempfile::tempdir().unwrap();
-    let outside = write(
-        dir.path(),
-        "secret.dict.yaml",
-        &(header("secret", &[]) + "秘\tmi\t9\n"),
-    );
+    let outside = write(dir.path(), "secret.dict.yaml", &(header("secret", &[]) + "秘\tmi\t9\n"));
     let absolute = outside.with_extension("").with_extension("");
     let absolute = absolute.to_string_lossy().replace('\\', "/");
     let root = write(

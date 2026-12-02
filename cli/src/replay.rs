@@ -58,12 +58,7 @@ fn setup(args: &Args) -> Result<(Arc<Engine>, Session), String> {
     Ok((engine, Session::new(config)))
 }
 
-fn replay(
-    engine: &Engine,
-    session: &mut Session,
-    learner: &mut MemoryLearner,
-    script: &str,
-) -> Result<(), String> {
+fn replay(engine: &Engine, session: &mut Session, learner: &mut MemoryLearner, script: &str) -> Result<(), String> {
     let events = parse_script(script)?;
     for ev in events {
         let label = match ev.ch {

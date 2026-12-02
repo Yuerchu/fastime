@@ -53,13 +53,7 @@ impl Engine {
     /// Up to `max` predictions after the words in `ctx`. `personal: false`
     /// leaves out everything the person taught — their n-gram and their
     /// user words — for a private document.
-    pub fn predict(
-        &self,
-        ctx: Context<'_>,
-        learner: &dyn Learner,
-        personal: bool,
-        max: usize,
-    ) -> Vec<Prediction> {
+    pub fn predict(&self, ctx: Context<'_>, learner: &dyn Learner, personal: bool, max: usize) -> Vec<Prediction> {
         let mut out: Vec<Prediction> = Vec::new();
         if max == 0 || ctx.prev == SENTENCE_START || ctx.prev.is_empty() {
             return out;
@@ -92,10 +86,7 @@ impl Engine {
             }
         }
 
-        for hit in self
-            .dicts()
-            .continuations(ctx.prev, DICT_CANDIDATES, personal)
-        {
+        for hit in self.dicts().continuations(ctx.prev, DICT_CANDIDATES, personal) {
             let Some(rest) = hit.text.strip_prefix(ctx.prev) else {
                 continue;
             };
@@ -164,21 +155,11 @@ mod tests {
         let l = MemoryLearner::new();
         let p = e.predict(Context::after("中国"), &l, true, 5);
         assert_eq!(texts(&p), vec!["人", "队"]);
-        assert_eq!(
-            p[0].word, "中国人",
-            "the chain continues from the whole word"
-        );
+        assert_eq!(p[0].word, "中国人", "the chain continues from the whole word");
         assert_eq!(p[0].source, PredictionSource::Dict);
         assert!(e.predict(Context::after("中国人"), &l, true, 5).is_empty());
-        assert!(
-            e.predict(Context::start(), &l, true, 5).is_empty(),
-            "nothing before"
-        );
-        assert_eq!(
-            e.predict(Context::after("中国"), &l, true, 1).len(),
-            1,
-            "capped"
-        );
+        assert!(e.predict(Context::start(), &l, true, 5).is_empty(), "nothing before");
+        assert_eq!(e.predict(Context::after("中国"), &l, true, 1).len(), 1, "capped");
     }
 
     #[test]

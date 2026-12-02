@@ -158,12 +158,7 @@ impl DictFile {
     /// mmap `TONE` slice before building `Entry` values or truncating at
     /// `max_hits`. Entries whose tones conflict are skipped; exact matches and
     /// toneless entries are returned in frequency order.
-    pub fn lookup_filtered(
-        &self,
-        code: &str,
-        tone_query: ToneQuery,
-        max_hits: usize,
-    ) -> Vec<Entry<'_>> {
+    pub fn lookup_filtered(&self, code: &str, tone_query: ToneQuery, max_hits: usize) -> Vec<Entry<'_>> {
         let Some(code_id) = self.fst.get(code.as_bytes()) else {
             return Vec::new();
         };
@@ -225,13 +220,7 @@ impl DictFile {
 
     /// Entry `n` of a `(start, count)` table over a `u32` id list, resolved.
     /// Out-of-range records resolve to nothing rather than panic.
-    fn id_slice(
-        &self,
-        po: &Range<usize>,
-        ids: &Range<usize>,
-        n: u64,
-        tone_query: ToneQuery,
-    ) -> Vec<Entry<'_>> {
+    fn id_slice(&self, po: &Range<usize>, ids: &Range<usize>, n: u64, tone_query: ToneQuery) -> Vec<Entry<'_>> {
         let at = po.start + n as usize * AbbrRec::SIZE;
         if at + AbbrRec::SIZE > po.end {
             return Vec::new();
@@ -318,12 +307,7 @@ impl DictFile {
             .collect()
     }
 
-    fn entries_of_rec_filtered(
-        &self,
-        rec: &CodeRec,
-        tone_query: ToneQuery,
-        max_hits: usize,
-    ) -> Vec<Entry<'_>> {
+    fn entries_of_rec_filtered(&self, rec: &CodeRec, tone_query: ToneQuery, max_hits: usize) -> Vec<Entry<'_>> {
         let code = self.string(rec.code_off, rec.code_len as usize);
         let filter = tone_query.is_constrained() && self.tone.is_some();
         let mut out = Vec::with_capacity(max_hits.min(rec.entry_count as usize));
@@ -426,11 +410,7 @@ pub(crate) fn container(bytes: &[u8]) -> Result<Header, DictError> {
     })
 }
 
-pub(crate) fn section(
-    bytes: &[u8],
-    sections: &[SectionEntry],
-    tag: &[u8; 4],
-) -> Result<Range<usize>, DictError> {
+pub(crate) fn section(bytes: &[u8], sections: &[SectionEntry], tag: &[u8; 4]) -> Result<Range<usize>, DictError> {
     let name = || String::from_utf8_lossy(tag).into_owned();
     let s = sections
         .iter()
@@ -449,8 +429,7 @@ pub(crate) fn section(
 
 pub(crate) fn metadata(bytes: &[u8], sections: &[SectionEntry]) -> Result<Metadata, DictError> {
     let range = section(bytes, sections, TAG_META)?;
-    let text =
-        std::str::from_utf8(&bytes[range]).map_err(|e| DictError::Metadata(e.to_string()))?;
+    let text = std::str::from_utf8(&bytes[range]).map_err(|e| DictError::Metadata(e.to_string()))?;
     Metadata::from_toml(text).map_err(|e| DictError::Metadata(e.to_string()))
 }
 
@@ -461,10 +440,8 @@ pub(crate) fn metadata_for_version(
 ) -> Result<Metadata, DictError> {
     if version < 3 {
         let range = section(bytes, sections, TAG_META)?;
-        let text =
-            std::str::from_utf8(&bytes[range]).map_err(|e| DictError::Metadata(e.to_string()))?;
-        let old: LegacyMetadataV1V2 =
-            toml::from_str(text).map_err(|e| DictError::Metadata(e.to_string()))?;
+        let text = std::str::from_utf8(&bytes[range]).map_err(|e| DictError::Metadata(e.to_string()))?;
+        let old: LegacyMetadataV1V2 = toml::from_str(text).map_err(|e| DictError::Metadata(e.to_string()))?;
         Ok(old.into_v3(DictKind::Chinese))
     } else {
         metadata(bytes, sections)
@@ -524,23 +501,11 @@ mod tests {
         assert!(d.lookup("nihao").is_empty());
         assert!(!d.is_latin(), "Chinese dict is not a latin file");
 
-        let prefix: Vec<_> = d
-            .lookup_prefix("ni h", 2, 100)
-            .iter()
-            .map(|e| e.text)
-            .collect();
-        assert_eq!(
-            prefix,
-            vec!["你好", "你很"],
-            "three-syllable code is filtered out"
-        );
+        let prefix: Vec<_> = d.lookup_prefix("ni h", 2, 100).iter().map(|e| e.text).collect();
+        assert_eq!(prefix, vec!["你好", "你很"], "three-syllable code is filtered out");
         assert!(d.lookup_prefix("ni h", 2, 1).len() <= 2);
         let abbr: Vec<_> = d.lookup_abbr("n h").iter().map(|e| e.text).collect();
-        assert_eq!(
-            abbr,
-            vec!["你好", "你很", "怒号"],
-            "frequency descending across codes"
-        );
+        assert_eq!(abbr, vec!["你好", "你很", "怒号"], "frequency descending across codes");
         assert_eq!(d.lookup_abbr("n h m")[0].text, "你好吗");
         assert!(d.lookup_abbr("x").is_empty());
         assert_eq!(d.entries().count(), 6);
@@ -569,11 +534,7 @@ mod tests {
         assert!(d.meta().toned);
         // Filtered lookup finds the low-frequency tone-1 entries even with max_hits = 5.
         let q1 = ToneQuery::from_tones(&[Some(1)]);
-        let hits: Vec<_> = d
-            .lookup_filtered("dong", q1, 5)
-            .iter()
-            .map(|e| e.text)
-            .collect();
+        let hits: Vec<_> = d.lookup_filtered("dong", q1, 5).iter().map(|e| e.text).collect();
         assert_eq!(hits, vec!["东", "冬"]);
         let q4 = ToneQuery::from_tones(&[Some(4)]);
         assert_eq!(d.lookup_filtered("hao", q4, 5)[0].tones, pack_tones(&[4]));
@@ -597,20 +558,11 @@ mod tests {
         w.write(&path, &meta(), &SyllableTable::new()).unwrap();
         let d = DictFile::open(&path).unwrap();
 
-        let of = |t: &str| {
-            d.lookup_continuations(t)
-                .iter()
-                .map(|e| e.text)
-                .collect::<Vec<_>>()
-        };
+        let of = |t: &str| d.lookup_continuations(t).iter().map(|e| e.text).collect::<Vec<_>>();
         assert_eq!(of("中国"), vec!["中国人", "中国人民", "中国队", "中国行"]);
         assert_eq!(d.lookup_continuations("中国")[3].freq, 40);
         assert_eq!(of("中国人"), vec!["中国人民"]);
-        assert_eq!(
-            of("中")[0],
-            "中国",
-            "a one-character word has continuations too"
-        );
+        assert_eq!(of("中")[0], "中国", "a one-character word has continuations too");
         assert!(of("中华").is_empty(), "not a word, so not a key");
         assert!(of("中国人民").is_empty(), "nothing longer");
         assert!(of("国").is_empty(), "a word's middle is not its start");
@@ -626,12 +578,7 @@ mod tests {
         w.add("exam", "exam", 8);
         w.write(&path, &meta(), &SyllableTable::new()).unwrap();
         let d = DictFile::open(&path).unwrap();
-        let of = |t: &str| {
-            d.lookup_continuations(t)
-                .iter()
-                .map(|e| e.text)
-                .collect::<Vec<_>>()
-        };
+        let of = |t: &str| d.lookup_continuations(t).iter().map(|e| e.text).collect::<Vec<_>>();
         assert_eq!(of("example"), vec!["examples"]);
         assert_eq!(of("exam"), vec!["example", "examples"]);
         assert!(of("examples").is_empty());
@@ -689,16 +636,10 @@ mod tests {
         let mut sections: Vec<([u8; 4], Vec<u8>)> = header
             .sections
             .iter()
-            .map(|s| {
-                (
-                    s.tag,
-                    bytes[s.offset as usize..(s.offset + s.length) as usize].to_vec(),
-                )
-            })
+            .map(|s| (s.tag, bytes[s.offset as usize..(s.offset + s.length) as usize].to_vec()))
             .collect();
         sections.push((*b"ZZZZ", b"something new".to_vec()));
-        let refs: Vec<(&[u8; 4], &[u8])> =
-            sections.iter().map(|(t, d)| (t, d.as_slice())).collect();
+        let refs: Vec<(&[u8; 4], &[u8])> = sections.iter().map(|(t, d)| (t, d.as_slice())).collect();
         let path = dir.join(format!("future-{version}-{min_reader}.mdict"));
         super::super::writer::write_sections(&path, &refs).unwrap();
         let mut bytes = std::fs::read(&path).unwrap();
@@ -711,13 +652,8 @@ mod tests {
     #[test]
     fn a_newer_file_opens_when_its_writer_said_this_reader_is_enough() {
         let dir = tempfile::tempdir().unwrap();
-        let d =
-            DictFile::open(&future_file(dir.path(), FORMAT_VERSION + 1, FORMAT_VERSION)).unwrap();
-        assert_eq!(
-            d.lookup("ni hao")[0].text,
-            "你好",
-            "the unknown section is skipped"
-        );
+        let d = DictFile::open(&future_file(dir.path(), FORMAT_VERSION + 1, FORMAT_VERSION)).unwrap();
+        assert_eq!(d.lookup("ni hao")[0].text, "你好", "the unknown section is skipped");
         assert_eq!(d.lookup_continuations("你")[0].text, "你好");
         assert!(matches!(
             DictFile::open(&future_file(dir.path(), FORMAT_VERSION + 1, FORMAT_VERSION + 1)),
@@ -751,16 +687,10 @@ mod tests {
         bad[8] = 1;
         bad[16] = 0;
         std::fs::write(&path, &bad).unwrap();
-        assert!(matches!(
-            DictFile::open(&path),
-            Err(DictError::NeedsUpgrade(1))
-        ));
+        assert!(matches!(DictFile::open(&path), Err(DictError::NeedsUpgrade(1))));
 
         std::fs::write(&path, &good[..64]).unwrap();
-        assert!(matches!(
-            DictFile::open(&path),
-            Err(DictError::SectionOutOfBounds(_))
-        ));
+        assert!(matches!(DictFile::open(&path), Err(DictError::SectionOutOfBounds(_))));
 
         std::fs::write(&path, b"short").unwrap();
         assert!(matches!(DictFile::open(&path), Err(DictError::BadMagic)));
