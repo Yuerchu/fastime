@@ -35,7 +35,7 @@ pub const PROTOCOL_VERSION: u32 = 3;
 /// desktop session and a fast-switched second user each get their own host.
 /// Both ends compute it from `ProcessIdToSessionId` on their own pid.
 pub fn pipe_name(session_id: u32) -> String {
-    format!(r"\\.\pipe\meridian-ime-s{session_id}")
+    format!(r"\\.\pipe\fastime-s{session_id}")
 }
 
 #[cfg(test)]
@@ -44,7 +44,7 @@ mod tests {
 
     #[test]
     fn pipe_name_is_per_session() {
-        assert_eq!(pipe_name(1), r"\\.\pipe\meridian-ime-s1");
+        assert_eq!(pipe_name(1), r"\\.\pipe\fastime-s1");
         assert_ne!(pipe_name(1), pipe_name(2));
     }
 }
@@ -65,10 +65,10 @@ pub mod ids {
     pub const DISPLAY_ATTR_INPUT: u128 = 0xBAF8D134_7026_41CB_B16F_39F8ED64CCDB;
     pub const LANGID_ZH_CN: u16 = 0x0804;
     pub const LANGID_ZH_TW: u16 = 0x0404;
-    pub const DISPLAY_NAME_PINYIN: &str = "Meridian 输入法";
-    pub const DISPLAY_NAME_ZHUYIN: &str = "Meridian 輸入法（注音）";
+    pub const DISPLAY_NAME_PINYIN: &str = "FastIME";
+    pub const DISPLAY_NAME_ZHUYIN: &str = "FastIME（注音）";
     /// The icon file the installer places beside the DLL.
-    pub const ICON_FILE_NAME: &str = "meridian-ime.ico";
+    pub const ICON_FILE_NAME: &str = "fastime.ico";
     /// The host executable, beside the DLL.
-    pub const HOST_EXE_NAME: &str = "meridian-ime-host.exe";
+    pub const HOST_EXE_NAME: &str = "fastime-host.exe";
 }

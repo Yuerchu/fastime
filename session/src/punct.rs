@@ -31,11 +31,19 @@ impl PunctState {
             '.' if self.last_was_digit => None,
             '"' => {
                 self.double_open = !self.double_open;
-                Some(if self.double_open { "\u{201C}" } else { "\u{201D}" })
+                Some(if self.double_open {
+                    "\u{201C}"
+                } else {
+                    "\u{201D}"
+                })
             }
             '\'' => {
                 self.single_open = !self.single_open;
-                Some(if self.single_open { "\u{2018}" } else { "\u{2019}" })
+                Some(if self.single_open {
+                    "\u{2018}"
+                } else {
+                    "\u{2019}"
+                })
             }
             c => full_width_of(c),
         };

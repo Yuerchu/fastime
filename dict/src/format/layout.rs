@@ -342,7 +342,10 @@ mod tests {
             code_id: 7,
         };
         assert_eq!(EntryRec::from_bytes(&e.to_bytes()), e);
-        let a = AbbrRec { start: 5, count: 200 };
+        let a = AbbrRec {
+            start: 5,
+            count: 200,
+        };
         assert_eq!(AbbrRec::from_bytes(&a.to_bytes()), a);
         let s = SectionEntry {
             tag: *TAG_FST,

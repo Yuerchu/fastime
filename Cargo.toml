@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "dict",
+    "engine",
+    "proto",
+    "session",
+    "config",
+    "cli",
+    "tsf",
+    "host",
+    "lm",
+    "android",
+]
+
+# Note: crates in this workspace deliberately do NOT use `*.workspace = true`
+# inheritance so downstream shells (such as Meridian via git submodule) can
+# depend on individual crates by path across workspace boundaries.
+
+[profile.dev.package."*"]
+debug = false

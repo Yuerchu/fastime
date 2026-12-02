@@ -15,10 +15,10 @@ use std::ptr::null_mut;
 use std::sync::Once;
 use std::time::Instant;
 
+use fastime_config::ImeDirs;
 use jni::JNIEnv;
 use jni::objects::{JClass, JString};
 use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jint, jlong, jstring};
-use meridian_ime_config::ImeDirs;
 
 use crate::ImeHost;
 use crate::bridge;
@@ -65,7 +65,10 @@ fn guard<T>(env: &mut JNIEnv, fallback: T, f: impl FnOnce(&mut JNIEnv) -> Result
 
 fn host<'a>(handle: jlong) -> Result<&'a mut ImeHost, Fail> {
     if handle == 0 {
-        return Err(fail(ILLEGAL_STATE, "the engine was not created or is destroyed"));
+        return Err(fail(
+            ILLEGAL_STATE,
+            "the engine was not created or is destroyed",
+        ));
     }
     // SAFETY: a non-zero handle came from `nativeCreate`'s `Box::into_raw`
     // and has not been passed to `nativeDestroy` (the Kotlin side zeroes its
@@ -108,8 +111,8 @@ pub extern "system" fn Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeCreate(
         let dirs = ImeDirs::new(&root);
         LOGGING.call_once(|| {
             let _ = dirs.ensure();
-            let debug = meridian_ime_host::data::load_config(&dirs).debug_log;
-            meridian_ime_host::logging::init(&dirs.log_file(), debug);
+            let debug = fastime_host::data::load_config(&dirs).debug_log;
+            fastime_host::logging::init(&dirs.log_file(), debug);
         });
         let host = ImeHost::open(root).map_err(|e| fail(IO, e.to_string()))?;
         tracing::info!(version = env!("CARGO_PKG_VERSION"), "keyboard engine ready");
@@ -210,7 +213,8 @@ pub extern "system" fn Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeHandleK
     caps_lock: jboolean,
 ) -> jstring {
     guard(&mut env, null_mut(), |env| {
-        let event = bridge::key_event(vk, ch, mods, caps_lock != JNI_FALSE).map_err(|e| fail(ILLEGAL_ARGUMENT, e))?;
+        let event = bridge::key_event(vk, ch, mods, caps_lock != JNI_FALSE)
+            .map_err(|e| fail(ILLEGAL_ARGUMENT, e))?;
         let out = host(handle)?.handle_key(event);
         json_out(env, &out)
     })
@@ -225,7 +229,8 @@ pub extern "system" fn Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeChoose(
     index: jint,
 ) -> jstring {
     guard(&mut env, null_mut(), |env| {
-        let index = usize::try_from(index).map_err(|_| fail(ILLEGAL_ARGUMENT, format!("candidate {index}")))?;
+        let index = usize::try_from(index)
+            .map_err(|_| fail(ILLEGAL_ARGUMENT, format!("candidate {index}")))?;
         let out = host(handle)?.choose(index);
         json_out(env, &out)
     })
@@ -324,9 +329,9 @@ pub extern "system" fn Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeSetMode
 ) -> jstring {
     guard(&mut env, null_mut(), |env| {
         let mode = if english != JNI_FALSE {
-            meridian_ime_proto::Mode::English
+            fastime_proto::Mode::English
         } else {
-            meridian_ime_proto::Mode::Chinese
+            fastime_proto::Mode::Chinese
         };
         let frame = host(handle)?.set_mode(mode);
         json_out(env, &frame)
@@ -358,4 +363,181 @@ pub extern "system" fn Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeUiPrefs
         let prefs = host(handle)?.ui_prefs();
         json_out(env, &prefs)
     })
+}
+
+// ---------------------------------------------------------------------------
+// FastIME standalone Android package (`cn.yuxiaoqiu.fastime.ime.EngineBridge`)
+// forwarding shims so one `libfastime.so` serves both the standalone app and
+// Meridian's transition submodule build without duplicating JNI logic.
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeCreate(
+    env: JNIEnv,
+    class: JClass,
+    data_dir: JString,
+) -> jlong {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeCreate(env, class, data_dir)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeDestroy(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeDestroy(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeStartInput(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    package: JString,
+    private: jboolean,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeStartInput(
+        env, class, handle, package, private,
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeIsPrivate(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) -> jboolean {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeIsPrivate(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeSetScheme(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    scheme: JString,
+) {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeSetScheme(env, class, handle, scheme)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeSetSurrounding(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    left: JString,
+    right: JString,
+) {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeSetSurrounding(
+        env, class, handle, left, right,
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeHandleKey(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    vk: jint,
+    ch: jint,
+    mods: jint,
+    caps_lock: jboolean,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeHandleKey(
+        env, class, handle, vk, ch, mods, caps_lock,
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeChoose(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    index: jint,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeChoose(env, class, handle, index)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeInsert(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    text: JString,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeInsert(env, class, handle, text)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeReset(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeReset(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeDismiss(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeDismiss(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeRefresh(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) -> jboolean {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeRefresh(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeFlush(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeFlush(env, class, handle)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeGridTokens(
+    env: JNIEnv,
+    class: JClass,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeGridTokens(env, class)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeSetMode(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    english: jboolean,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeSetMode(env, class, handle, english)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeSetEnglishAssist(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+    enabled: jboolean,
+) {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeSetEnglishAssist(env, class, handle, enabled)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_ime_EngineBridge_nativeUiPrefs(
+    env: JNIEnv,
+    class: JClass,
+    handle: jlong,
+) -> jstring {
+    Java_cn_yuxiaoqiu_meridian_ime_EngineBridge_nativeUiPrefs(env, class, handle)
 }

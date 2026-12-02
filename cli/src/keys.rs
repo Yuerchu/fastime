@@ -5,8 +5,8 @@
 //! the grid tables identical on both sides. `--labels` prints what a person
 //! would see instead of the private-use keys.
 
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_engine::{grid_label, keys_for_habit};
+use fastime_dict::SyllableTable;
+use fastime_engine::{grid_label, keys_for_habit};
 
 use crate::Args;
 use crate::bench::{spelling_habit, tone_policy};

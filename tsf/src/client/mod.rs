@@ -13,8 +13,9 @@ use std::fs::File;
 use std::os::windows::fs::OpenOptionsExt;
 use std::time::{Duration, Instant};
 
-use meridian_ime_proto::{
-    ClientKind, ClientMessage, ErrorCode, InputSettings, PROTOCOL_VERSION, Profile, ServerMessage, pipe_name,
+use fastime_proto::{
+    ClientKind, ClientMessage, ErrorCode, InputSettings, PROTOCOL_VERSION, Profile, ServerMessage,
+    pipe_name,
 };
 use windows::Win32::Foundation::ERROR_PIPE_BUSY;
 use windows::Win32::System::Pipes::WaitNamedPipeW;
@@ -40,8 +41,8 @@ pub struct Connection {
 impl Connection {
     /// One request, one reply. An error means the connection is dead.
     pub fn request(&mut self, msg: &ClientMessage) -> Result<ServerMessage, String> {
-        meridian_ime_proto::write_message(&mut self.file, msg).map_err(|e| e.to_string())?;
-        match meridian_ime_proto::read_message(&mut self.file) {
+        fastime_proto::write_message(&mut self.file, msg).map_err(|e| e.to_string())?;
+        match fastime_proto::read_message(&mut self.file) {
             Ok(Some(reply)) => Ok(reply),
             Ok(None) => Err("host closed the pipe".into()),
             Err(e) => Err(e.to_string()),
@@ -186,7 +187,9 @@ impl Client {
                 server_version,
                 ..
             } => Err(Failure::VersionMismatch(server_version)),
-            other => Err(Failure::Unavailable(format!("unexpected reply to hello: {other:?}"))),
+            other => Err(Failure::Unavailable(format!(
+                "unexpected reply to hello: {other:?}"
+            ))),
         }
     }
 }

@@ -24,16 +24,16 @@
 
 use std::sync::Arc;
 
-use meridian_ime_engine::learn::Muted;
-use meridian_ime_engine::{
-    Candidate, CandidateSource, Engine, GRID_FIRST_TONE, GridRole, InputScheme, Learner, Prediction, PredictionSource,
-    Query, QueryContext, SpanCache, grid_token,
+use fastime_engine::learn::Muted;
+use fastime_engine::{
+    Candidate, CandidateSource, Engine, GRID_FIRST_TONE, GridRole, InputScheme, Learner,
+    Prediction, PredictionSource, Query, QueryContext, SpanCache, grid_token,
 };
-use meridian_ime_proto::{CandidateItem, Frame, KeyEvent, Mode, PreeditKind, PreeditSegment};
+use fastime_proto::{CandidateItem, Frame, KeyEvent, Mode, PreeditKind, PreeditSegment};
 
 use crate::chain::{
-    AUTO_WORD_MAX_CHARS, AUTO_WORD_THRESHOLD, AUTO_WORD_THRESHOLD_SAME_BUFFER, CommitChain, CommitRecord,
-    EXPLICIT_TRANSITION_WEIGHT, Recent,
+    AUTO_WORD_MAX_CHARS, AUTO_WORD_THRESHOLD, AUTO_WORD_THRESHOLD_SAME_BUFFER, CommitChain,
+    CommitRecord, EXPLICIT_TRANSITION_WEIGHT, Recent,
 };
 use crate::keys::*;
 use crate::punct::PunctState;
@@ -41,11 +41,13 @@ use crate::punct::PunctState;
 /// The last key already ended the syllable: a tone, zhuyin's space-as-tone,
 /// or 分词.
 fn syllable_already_closed(ch: char) -> bool {
-    matches!(ch, '3' | '4' | '6' | '7' | ' ' | '\'') || grid_token(ch).is_some_and(|t| t.role == GridRole::Tone)
+    matches!(ch, '3' | '4' | '6' | '7' | ' ' | '\'')
+        || grid_token(ch).is_some_and(|t| t.role == GridRole::Tone)
 }
 
 /// Shown in the frame while the person types with nothing to look things up in.
-pub const NO_DICTIONARY_NOTICE: &str = "尚未导入词库：在 Meridian 设置里导入一本 Rime 词库后即可打字";
+pub const NO_DICTIONARY_NOTICE: &str =
+    "尚未导入词库：在 Meridian 设置里导入一本 Rime 词库后即可打字";
 /// Shown instead when there are dictionaries, all in an older format.
 pub const DICTIONARY_UPGRADE_NOTICE: &str = "词库需要升级：打开一次 Meridian 即可自动完成";
 
@@ -198,7 +200,9 @@ impl Session {
     /// Applies new settings. The scheme changing drops the composition.
     pub fn set_config(&mut self, config: SessionConfig) {
         self.dismiss_predictions();
-        if config.scheme != self.config.scheme || config.english_assist != self.config.english_assist {
+        if config.scheme != self.config.scheme
+            || config.english_assist != self.config.english_assist
+        {
             self.clear_composition();
             self.cache.clear();
         }
@@ -289,11 +293,17 @@ impl Session {
     /// selection keys, so a tap cannot be sent as a digit. Learning is muted
     /// exactly as it is for a key, since a tap in a password field is still a
     /// choice made in a password field.
-    pub fn choose(&mut self, engine: &Engine, learner: &mut dyn Learner, index_on_page: usize) -> KeyOutcome {
+    pub fn choose(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+        index_on_page: usize,
+    ) -> KeyOutcome {
         let muted = self.private || !self.config.learning;
         let mut learner = Muted::new(learner, muted);
         if self.is_predicting() && !self.is_composing() {
-            let prepend_space = self.mode == Mode::English && self.config.english_assist && self.pending_space;
+            let prepend_space =
+                self.mode == Mode::English && self.config.english_assist && self.pending_space;
             let mut out = self.accept_prediction(engine, &mut learner, index_on_page);
             if prepend_space && let Some(text) = out.commit.as_mut() {
                 text.insert(0, ' ');
@@ -448,7 +458,12 @@ impl Session {
     }
 
     /// One key. Whatever it commits becomes left context for the next query.
-    pub fn handle_key(&mut self, engine: &Engine, learner: &mut dyn Learner, ev: KeyEvent) -> KeyOutcome {
+    pub fn handle_key(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+        ev: KeyEvent,
+    ) -> KeyOutcome {
         let mut out = self.handle_key_inner(engine, learner, ev);
         {
             let muted = self.private || !self.config.learning;
@@ -460,7 +475,12 @@ impl Session {
     }
 
     /// The whole state machine.
-    fn handle_key_inner(&mut self, engine: &Engine, learner: &mut dyn Learner, ev: KeyEvent) -> KeyOutcome {
+    fn handle_key_inner(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+        ev: KeyEvent,
+    ) -> KeyOutcome {
         let muted = self.private || !self.config.learning;
         let mut learner = Muted::new(learner, muted);
         let learner: &mut dyn Learner = &mut learner;
@@ -472,7 +492,9 @@ impl Session {
             match ev.vk {
                 VK_UP if bare => return self.move_prediction(-1),
                 VK_DOWN if bare => return self.move_prediction(1),
-                VK_TAB if bare => return self.accept_prediction(engine, learner, self.prediction_highlight),
+                VK_TAB if bare => {
+                    return self.accept_prediction(engine, learner, self.prediction_highlight);
+                }
                 VK_ESCAPE if bare => {
                     self.dismiss_predictions();
                     return KeyOutcome {
@@ -510,7 +532,8 @@ impl Session {
                             match full_idx {
                                 Some(idx) => self.select(engine, learner, idx).commit,
                                 None => {
-                                    let fixed: String = self.fixed.iter().map(|p| p.text.as_str()).collect();
+                                    let fixed: String =
+                                        self.fixed.iter().map(|p| p.text.as_str()).collect();
                                     self.clear_composition();
                                     (!fixed.is_empty()).then_some(fixed)
                                 }
@@ -588,18 +611,20 @@ impl Session {
                     }
                 }
                 _ => match ev.ch {
-                    Some(ch) if ch != ' ' && self.config.full_width_punctuation => match self.punct.map(ch) {
-                        Some(full) => {
-                            self.chain.r#break();
-                            self.recent.note_other();
-                            KeyOutcome {
-                                consumed: true,
-                                commit: Some(full.to_string()),
-                                frame: self.frame(DictionaryNotice::None),
+                    Some(ch) if ch != ' ' && self.config.full_width_punctuation => {
+                        match self.punct.map(ch) {
+                            Some(full) => {
+                                self.chain.r#break();
+                                self.recent.note_other();
+                                KeyOutcome {
+                                    consumed: true,
+                                    commit: Some(full.to_string()),
+                                    frame: self.frame(DictionaryNotice::None),
+                                }
                             }
+                            None => self.passthrough(engine, Some(ch)),
                         }
-                        None => self.passthrough(engine, Some(ch)),
-                    },
+                    }
                     ch => self.passthrough(engine, ch),
                 },
             };
@@ -644,7 +669,9 @@ impl Session {
                         frame: self.frame(DictionaryNotice::None),
                     }
                 }
-                InputScheme::Zhuyin | InputScheme::Grid => self.commit_highlighted_or_raw(engine, learner),
+                InputScheme::Zhuyin | InputScheme::Grid => {
+                    self.commit_highlighted_or_raw(engine, learner)
+                }
             },
             VK_SPACE => match self.config.scheme {
                 InputScheme::Pinyin => self.commit_highlighted_or_raw(engine, learner),
@@ -674,8 +701,11 @@ impl Session {
                 frame: self.frame(DictionaryNotice::of(engine)),
             },
             _ => match ev.ch {
-                Some(d @ '1'..='9') if matches!(self.config.scheme, InputScheme::Pinyin | InputScheme::Grid) => {
-                    let idx = self.page * self.config.page_size.max(1) + (d as usize - '1' as usize);
+                Some(d @ '1'..='9')
+                    if matches!(self.config.scheme, InputScheme::Pinyin | InputScheme::Grid) =>
+                {
+                    let idx =
+                        self.page * self.config.page_size.max(1) + (d as usize - '1' as usize);
                     self.select(engine, learner, idx)
                 }
                 Some('-') => self.page_by(engine, -1),
@@ -684,7 +714,11 @@ impl Session {
                     // Punctuation ends the composition: the highlighted
                     // candidate goes out, then the mark.
                     let mut out = self.commit_highlighted_or_raw(engine, learner);
-                    let mark = self.punct.map(ch).map(str::to_string).unwrap_or_else(|| ch.to_string());
+                    let mark = self
+                        .punct
+                        .map(ch)
+                        .map(str::to_string)
+                        .unwrap_or_else(|| ch.to_string());
                     out.commit = Some(out.commit.unwrap_or_default() + &mark);
                     self.chain.r#break();
                     out
@@ -743,20 +777,21 @@ impl Session {
         let words = self.predictions.iter().map(|p| CandidateItem {
             text: p.text.clone(),
             source: match p.source {
-                PredictionSource::Personal => meridian_ime_proto::CandidateSource::User,
-                PredictionSource::Dict => meridian_ime_proto::CandidateSource::Dict,
+                PredictionSource::Personal => fastime_proto::CandidateSource::User,
+                PredictionSource::Dict => fastime_proto::CandidateSource::Dict,
             },
         });
         let marks = self.marks().iter().map(|m| CandidateItem {
             text: (*m).to_string(),
-            source: meridian_ime_proto::CandidateSource::Dict,
+            source: fastime_proto::CandidateSource::Dict,
         });
         words.chain(marks).collect()
     }
 
     fn move_prediction(&mut self, delta: isize) -> KeyOutcome {
         let len = (self.predictions.len() + self.marks().len()) as isize;
-        self.prediction_highlight = (self.prediction_highlight as isize + delta).clamp(0, len - 1) as usize;
+        self.prediction_highlight =
+            (self.prediction_highlight as isize + delta).clamp(0, len - 1) as usize;
         KeyOutcome {
             consumed: true,
             commit: None,
@@ -768,7 +803,12 @@ impl Session {
     /// last one — which is also what puts it at the top of the list next
     /// time — and the list is offered again from it; a mark ends the chain
     /// the way typing it would.
-    fn accept_prediction(&mut self, engine: &Engine, learner: &mut dyn Learner, idx: usize) -> KeyOutcome {
+    fn accept_prediction(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+        idx: usize,
+    ) -> KeyOutcome {
         let marks = self.marks();
         let Some(p) = self.predictions.get(idx).cloned() else {
             let mark = idx
@@ -823,7 +863,12 @@ impl Session {
 
     // ── English-mode assist (mobile) ───────────────────────────────────
 
-    fn handle_english_key(&mut self, engine: &Engine, learner: &mut dyn Learner, ev: KeyEvent) -> KeyOutcome {
+    fn handle_english_key(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+        ev: KeyEvent,
+    ) -> KeyOutcome {
         let composing = self.is_composing();
         if let Some(ch) = ev.ch
             && (ch.is_ascii_alphabetic() || (composing && ch == '\''))
@@ -951,7 +996,13 @@ impl Session {
                 hints: &self.hints,
             }
         };
-        self.query = Some(engine.query_with(&self.keys, self.config.scheme, learner, &mut self.cache, &context));
+        self.query = Some(engine.query_with(
+            &self.keys,
+            self.config.scheme,
+            learner,
+            &mut self.cache,
+            &context,
+        ));
         self.page = 0;
         self.highlight = 0;
     }
@@ -988,7 +1039,12 @@ impl Session {
             // symbols, or the grid's labels in place of private-use keys.
             InputScheme::Zhuyin | InputScheme::Grid => {
                 if let Some(q) = &self.query {
-                    text.push_str(&q.preedit.iter().map(|s| s.text.as_str()).collect::<String>());
+                    text.push_str(
+                        &q.preedit
+                            .iter()
+                            .map(|s| s.text.as_str())
+                            .collect::<String>(),
+                    );
                 } else {
                     text.push_str(&self.keys);
                 }
@@ -1004,7 +1060,11 @@ impl Session {
         (idx < q.candidates.len()).then_some(idx)
     }
 
-    fn commit_highlighted_or_raw(&mut self, engine: &Engine, learner: &mut dyn Learner) -> KeyOutcome {
+    fn commit_highlighted_or_raw(
+        &mut self,
+        engine: &Engine,
+        learner: &mut dyn Learner,
+    ) -> KeyOutcome {
         match self.highlighted_index() {
             Some(idx) => self.select(engine, learner, idx),
             None => {
@@ -1058,7 +1118,12 @@ impl Session {
     /// Chooses candidate `idx`. A candidate for part of the keys becomes a
     /// fixed piece; one for all of them commits the whole buffer.
     fn select(&mut self, engine: &Engine, learner: &mut dyn Learner, idx: usize) -> KeyOutcome {
-        let Some(cand) = self.query.as_ref().and_then(|q| q.candidates.get(idx)).cloned() else {
+        let Some(cand) = self
+            .query
+            .as_ref()
+            .and_then(|q| q.candidates.get(idx))
+            .cloned()
+        else {
             return KeyOutcome {
                 consumed: true,
                 commit: None,
@@ -1077,7 +1142,8 @@ impl Session {
             source: cand.source,
         };
         if !rest.is_empty() {
-            self.chain.piece_selected(&piece.keys, &piece.text, &piece.code);
+            self.chain
+                .piece_selected(&piece.keys, &piece.text, &piece.code);
             learner.record_choice(&piece.keys, &piece.text);
             self.fixed.push(piece);
             self.keys = rest;
@@ -1088,7 +1154,8 @@ impl Session {
                 frame: self.frame(DictionaryNotice::of(engine)),
             };
         }
-        self.chain.piece_selected(&piece.keys, &piece.text, &piece.code);
+        self.chain
+            .piece_selected(&piece.keys, &piece.text, &piece.code);
         let mut pieces = std::mem::take(&mut self.fixed);
         pieces.push(piece);
         self.keys.clear();
@@ -1114,7 +1181,8 @@ impl Session {
     ) -> String {
         let whole_keys: String = pieces.iter().map(|p| p.keys.as_str()).collect();
         let whole_text: String = pieces.iter().map(|p| p.text.as_str()).collect();
-        self.recent.resolve_retype(&whole_keys, &whole_text, learner);
+        self.recent
+            .resolve_retype(&whole_keys, &whole_text, learner);
 
         let mut record = CommitRecord {
             text: whole_text.clone(),
@@ -1135,7 +1203,9 @@ impl Session {
         }
         let last_piece = pieces.last().expect("at least one piece");
         learner.record_choice(&last_piece.keys, &last_piece.text);
-        record.choices.push((last_piece.keys.clone(), last_piece.text.clone()));
+        record
+            .choices
+            .push((last_piece.keys.clone(), last_piece.text.clone()));
 
         for p in &pieces {
             let explicit = p.source != CandidateSource::Sentence;
@@ -1143,12 +1213,17 @@ impl Session {
                 learner.record(&p.text);
                 record.recorded.push(p.text.clone());
             }
-            let weight = if explicit { EXPLICIT_TRANSITION_WEIGHT } else { 1 };
+            let weight = if explicit {
+                EXPLICIT_TRANSITION_WEIGHT
+            } else {
+                1
+            };
             for (word, _) in &p.words {
                 let ctx = self.chain.context();
                 learner.record_transition(ctx, word, weight);
                 record.transitions.push((ctx.into(), word.clone(), weight));
-                self.chain.advance(std::slice::from_ref(&(word.clone(), String::new())));
+                self.chain
+                    .advance(std::slice::from_ref(&(word.clone(), String::new())));
             }
         }
 
@@ -1243,7 +1318,10 @@ mod reading_tests {
             text: words.iter().map(|(t, _)| *t).collect(),
             score: 0.0,
             source: CandidateSource::Dict,
-            words: words.iter().map(|(t, c)| (t.to_string(), c.to_string())).collect(),
+            words: words
+                .iter()
+                .map(|(t, c)| (t.to_string(), c.to_string()))
+                .collect(),
             consumed,
         }
     }
@@ -1263,7 +1341,10 @@ mod reading_tests {
     fn a_candidate_covering_every_key_is_read_out_syllable_by_syllable() {
         let q = query("12345");
         let words = [("飞", "fei"), ("翔", "xiang")];
-        assert_eq!(text(reading(&q, &candidate(&words, 5)).unwrap()), "fei xiang");
+        assert_eq!(
+            text(reading(&q, &candidate(&words, 5)).unwrap()),
+            "fei xiang"
+        );
     }
 
     /// A word for a prefix says nothing about the keys after it.

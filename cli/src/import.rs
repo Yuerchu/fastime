@@ -4,9 +4,10 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use meridian_ime_config::ImeDirs;
-use meridian_ime_dict::{
-    Catalog, CatalogEntry, DictFile, FileReport, ImportError, ImportOptions, ImportReport, SyllableTable, rime,
+use fastime_config::ImeDirs;
+use fastime_dict::{
+    Catalog, CatalogEntry, DictFile, FileReport, ImportError, ImportOptions, ImportReport,
+    SyllableTable, rime,
 };
 
 use crate::Args;
@@ -39,7 +40,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let elapsed = started.elapsed();
 
-    let dict = DictFile::open(&report.output).map_err(|e| format!("{}: {e}", report.output.display()))?;
+    let dict =
+        DictFile::open(&report.output).map_err(|e| format!("{}: {e}", report.output.display()))?;
     let mut catalog = Catalog::load(&dicts_dir).map_err(|e| e.to_string())?;
     let mut entry = CatalogEntry::from_report(&report, dict.meta());
     if let Some(existing) = catalog.get(&entry.file) {
@@ -110,7 +112,7 @@ fn file_line(f: &FileReport) -> String {
     }
 }
 
-fn skip_detail(s: &meridian_ime_dict::SkipCounts) -> String {
+fn skip_detail(s: &fastime_dict::SkipCounts) -> String {
     let parts: Vec<String> = [
         ("no_code", s.no_code),
         ("invalid_syllable", s.invalid_syllable),
@@ -132,5 +134,8 @@ fn skip_detail(s: &meridian_ime_dict::SkipCounts) -> String {
 }
 
 fn relative(path: &Path, root_dir: &Path) -> String {
-    path.strip_prefix(root_dir).unwrap_or(path).display().to_string()
+    path.strip_prefix(root_dir)
+        .unwrap_or(path)
+        .display()
+        .to_string()
 }

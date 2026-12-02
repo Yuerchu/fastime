@@ -21,7 +21,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use meridian_ime_dict::UserWord;
+use fastime_dict::UserWord;
 use tracing::warn;
 
 use super::memory::{DirtyFlags, MemoryLearner};
@@ -65,7 +65,9 @@ impl FileLearner {
         let mut weights = HashMap::new();
         dirty.weights = load_table(&dir.join(WEIGHTS_FILE), |cols| {
             let [text, count] = cols else { return false };
-            let Some(count) = parse_count(count) else { return false };
+            let Some(count) = parse_count(count) else {
+                return false;
+            };
             if text.is_empty() {
                 return false;
             }
@@ -75,32 +77,50 @@ impl FileLearner {
 
         let mut choices = HashMap::new();
         dirty.choices = load_table(&dir.join(CHOICES_FILE), |cols| {
-            let [keys, text, count] = cols else { return false };
-            let Some(count) = parse_count(count) else { return false };
+            let [keys, text, count] = cols else {
+                return false;
+            };
+            let Some(count) = parse_count(count) else {
+                return false;
+            };
             if keys.is_empty() || text.is_empty() {
                 return false;
             }
-            add(choices.entry((keys.to_string(), text.to_string())).or_default(), count);
+            add(
+                choices
+                    .entry((keys.to_string(), text.to_string()))
+                    .or_default(),
+                count,
+            );
             true
         })?;
 
         let mut words = BTreeMap::new();
         dirty.words = load_table(&dir.join(WORDS_FILE), |cols| {
-            let [text, code, weight] = cols else { return false };
+            let [text, code, weight] = cols else {
+                return false;
+            };
             let Some(weight) = parse_count(weight) else {
                 return false;
             };
             if text.is_empty() || code.is_empty() {
                 return false;
             }
-            add(words.entry((text.to_string(), code.to_string())).or_default(), weight);
+            add(
+                words
+                    .entry((text.to_string(), code.to_string()))
+                    .or_default(),
+                weight,
+            );
             true
         })?;
 
         let mut ngram = UserNgram::new();
         dirty.ngram = load_table(&dir.join(NGRAM_FILE), |cols| match cols {
             [prev, word, count] => {
-                let Some(count) = parse_count(count) else { return false };
+                let Some(count) = parse_count(count) else {
+                    return false;
+                };
                 if prev.is_empty() || word.is_empty() {
                     return false;
                 }
@@ -108,7 +128,9 @@ impl FileLearner {
                 true
             }
             [prev2, prev, word, count] => {
-                let Some(count) = parse_count(count) else { return false };
+                let Some(count) = parse_count(count) else {
+                    return false;
+                };
                 if prev2.is_empty() || prev.is_empty() || word.is_empty() {
                     return false;
                 }
@@ -148,8 +170,12 @@ impl FileLearner {
     /// over the keyboard's store.
     pub fn write_tables(dir: &Path, learner: &MemoryLearner) -> io::Result<()> {
         std::fs::create_dir_all(dir)?;
-        write_atomic(&dir.join(WEIGHTS_FILE), |w| write_weights(w, learner.weights()))?;
-        write_atomic(&dir.join(CHOICES_FILE), |w| write_choices(w, learner.choices()))?;
+        write_atomic(&dir.join(WEIGHTS_FILE), |w| {
+            write_weights(w, learner.weights())
+        })?;
+        write_atomic(&dir.join(CHOICES_FILE), |w| {
+            write_choices(w, learner.choices())
+        })?;
         write_atomic(&dir.join(WORDS_FILE), |w| write_words(w, learner.words()))?;
         write_atomic(&dir.join(NGRAM_FILE), |w| write_ngram(w, learner.ngram()))?;
         Ok(())
@@ -281,7 +307,8 @@ fn load_table(path: &Path, mut row: impl FnMut(&[&str]) -> bool) -> io::Result<b
         if raw.is_empty() || raw[0] == b'#' {
             continue;
         }
-        let usable = std::str::from_utf8(raw).is_ok_and(|line| row(&line.split('\t').collect::<Vec<_>>()));
+        let usable =
+            std::str::from_utf8(raw).is_ok_and(|line| row(&line.split('\t').collect::<Vec<_>>()));
         if !usable {
             corrupt = true;
             warn!(path = %path.display(), line = i + 1, "skipping a corrupt line in the learn store");
@@ -316,7 +343,10 @@ fn write_weights(w: &mut dyn Write, weights: &HashMap<String, u32>) -> io::Resul
 
 fn write_choices(w: &mut dyn Write, choices: &HashMap<(String, String), u32>) -> io::Result<()> {
     writeln!(w, "# keys\ttext\tcount")?;
-    let mut rows: Vec<_> = choices.iter().filter(|((k, t), _)| plain(k) && plain(t)).collect();
+    let mut rows: Vec<_> = choices
+        .iter()
+        .filter(|((k, t), _)| plain(k) && plain(t))
+        .collect();
     rows.sort();
     for ((keys, text), count) in rows {
         writeln!(w, "{keys}\t{text}\t{count}")?;

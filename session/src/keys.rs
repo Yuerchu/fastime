@@ -19,7 +19,7 @@ pub const VK_DELETE: u32 = 0x2E;
 
 /// Builds a key event for a printable character with no modifiers, the way
 /// the CLI's script replay and the tests do.
-pub fn printable(ch: char) -> meridian_ime_proto::KeyEvent {
+pub fn printable(ch: char) -> fastime_proto::KeyEvent {
     let vk = match ch {
         'a'..='z' => (ch as u8 - b'a' + 0x41) as u32,
         'A'..='Z' => (ch as u8 - b'A' + 0x41) as u32,
@@ -27,10 +27,10 @@ pub fn printable(ch: char) -> meridian_ime_proto::KeyEvent {
         ' ' => VK_SPACE,
         _ => 0,
     };
-    meridian_ime_proto::KeyEvent {
+    fastime_proto::KeyEvent {
         vk,
         ch: Some(ch),
-        mods: meridian_ime_proto::Modifiers {
+        mods: fastime_proto::Modifiers {
             shift: ch.is_ascii_uppercase(),
             ..Default::default()
         },
@@ -39,8 +39,8 @@ pub fn printable(ch: char) -> meridian_ime_proto::KeyEvent {
 }
 
 /// A function key with no character.
-pub fn function(vk: u32) -> meridian_ime_proto::KeyEvent {
-    meridian_ime_proto::KeyEvent {
+pub fn function(vk: u32) -> fastime_proto::KeyEvent {
+    fastime_proto::KeyEvent {
         vk,
         ch: None,
         mods: Default::default(),

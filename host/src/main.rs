@@ -23,7 +23,7 @@ mod ui;
 fn main() {
     #[cfg(not(windows))]
     {
-        eprintln!("meridian-ime-host 只在 Windows 上运行");
+        eprintln!("fastime-host 只在 Windows 上运行");
         std::process::exit(2);
     }
     #[cfg(windows)]

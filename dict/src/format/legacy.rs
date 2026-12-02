@@ -32,7 +32,11 @@ fn infer_kind(rows: &[Row]) -> DictKind {
             return DictKind::Mixed;
         }
     }
-    if saw_latin { DictKind::Latin } else { DictKind::Chinese }
+    if saw_latin {
+        DictKind::Latin
+    } else {
+        DictKind::Chinese
+    }
 }
 
 fn read_v1_or_v2(path: &Path, expected_version: u16) -> Result<(Metadata, Vec<Row>), DictError> {
@@ -56,8 +60,10 @@ fn read_v1_or_v2(path: &Path, expected_version: u16) -> Result<(Metadata, Vec<Ro
         )));
     }
     let meta_range = section(bytes, &header.sections, TAG_META)?;
-    let meta_text = std::str::from_utf8(&bytes[meta_range]).map_err(|e| DictError::Metadata(e.to_string()))?;
-    let old_meta: LegacyMetadataV1V2 = toml::from_str(meta_text).map_err(|e| DictError::Metadata(e.to_string()))?;
+    let meta_text =
+        std::str::from_utf8(&bytes[meta_range]).map_err(|e| DictError::Metadata(e.to_string()))?;
+    let old_meta: LegacyMetadataV1V2 =
+        toml::from_str(meta_text).map_err(|e| DictError::Metadata(e.to_string()))?;
 
     let post = &bytes[section(bytes, &header.sections, TAG_POST)?];
     let entr = &bytes[section(bytes, &header.sections, TAG_ENTR)?];

@@ -1,11 +1,11 @@
 //! From a Win32 key message to a [`KeyEvent`], and the pure decision of
 //! whether the text service eats a key.
 
-use meridian_ime_proto::{KeyEvent, Modifiers};
+use fastime_proto::{KeyEvent, Modifiers};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetKeyboardLayout, GetKeyboardState, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
-    VK_SHIFT,
+    GetKeyState, GetKeyboardLayout, GetKeyboardState, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LWIN,
+    VK_MENU, VK_RWIN, VK_SHIFT,
 };
 
 pub const VK_BACK: u32 = 0x08;
@@ -87,7 +87,11 @@ pub fn eats_key(
     if !chinese_mode || ev.caps_lock {
         return false;
     }
-    if predicting && !composing && !ev.mods.shift && matches!(ev.vk, VK_UP | VK_DOWN | VK_TAB | VK_ESCAPE) {
+    if predicting
+        && !composing
+        && !ev.mods.shift
+        && matches!(ev.vk, VK_UP | VK_DOWN | VK_TAB | VK_ESCAPE)
+    {
         return true;
     }
     if let Some(ch) = ev.ch
@@ -97,17 +101,20 @@ pub fn eats_key(
     }
     if composing {
         return match ev.vk {
-            VK_BACK | VK_TAB | VK_RETURN | VK_ESCAPE | VK_SPACE | VK_PRIOR | VK_NEXT | VK_END | VK_HOME | VK_LEFT
-            | VK_UP | VK_RIGHT | VK_DOWN | VK_DELETE => true,
+            VK_BACK | VK_TAB | VK_RETURN | VK_ESCAPE | VK_SPACE | VK_PRIOR | VK_NEXT | VK_END
+            | VK_HOME | VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN | VK_DELETE => true,
             _ => ev.ch.is_some_and(|c| !c.is_control()),
         };
     }
-    full_width_punctuation && ev.ch.is_some_and(meridian_ime_proto_punct::is_full_width_candidate)
+    full_width_punctuation
+        && ev
+            .ch
+            .is_some_and(fastime_proto_punct::is_full_width_candidate)
 }
 
 /// The punctuation the session may replace, kept here so the two ends of the
 /// pipe agree on what is worth asking about.
-mod meridian_ime_proto_punct {
+mod fastime_proto_punct {
     pub fn is_full_width_candidate(c: char) -> bool {
         matches!(
             c,

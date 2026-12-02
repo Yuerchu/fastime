@@ -15,17 +15,19 @@ pub mod service;
 
 use std::sync::atomic::{AtomicIsize, AtomicPtr, Ordering};
 
-use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, E_INVALIDARG, HINSTANCE, HMODULE, S_FALSE, S_OK, TRUE};
+use windows::Win32::Foundation::{
+    CLASS_E_CLASSNOTAVAILABLE, E_INVALIDARG, HINSTANCE, HMODULE, S_FALSE, S_OK, TRUE,
+};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_core::BOOL;
 use windows_core::{GUID, HRESULT, IUnknown, Interface};
 
-use meridian_ime_proto::ids;
+use fastime_proto::ids;
 
 /// The text service's class id. New for Meridian; never reuse the prototype's.
-pub const CLSID_MERIDIAN_IME: GUID = GUID::from_u128(ids::CLSID);
-/// Registry spelling of [`CLSID_MERIDIAN_IME`], braces and uppercase.
-pub const CLSID_MERIDIAN_IME_STR: &str = ids::CLSID_STR;
+pub const CLSID_FASTIME: GUID = GUID::from_u128(ids::CLSID);
+/// Registry spelling of [`CLSID_FASTIME`], braces and uppercase.
+pub const CLSID_FASTIME_STR: &str = ids::CLSID_STR;
 /// The zh-CN profile: pinyin.
 pub const GUID_PROFILE_PINYIN: GUID = GUID::from_u128(ids::PROFILE_PINYIN);
 /// The zh-TW profile: zhuyin.
@@ -65,7 +67,9 @@ pub fn module_path() -> Option<std::path::PathBuf> {
     if len == 0 || len >= buf.len() {
         return None;
     }
-    Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len])))
+    Some(std::path::PathBuf::from(String::from_utf16_lossy(
+        &buf[..len],
+    )))
 }
 
 /// The directory the DLL sits in: where the host executable and the icon are.
@@ -76,7 +80,11 @@ pub fn module_dir() -> Option<std::path::PathBuf> {
 const DLL_PROCESS_ATTACH: u32 = 1;
 
 #[unsafe(no_mangle)]
-unsafe extern "system" fn DllMain(hinstance: HMODULE, reason: u32, _reserved: *mut core::ffi::c_void) -> BOOL {
+unsafe extern "system" fn DllMain(
+    hinstance: HMODULE,
+    reason: u32,
+    _reserved: *mut core::ffi::c_void,
+) -> BOOL {
     if reason == DLL_PROCESS_ATTACH {
         DLL_HINSTANCE.store(hinstance.0, Ordering::Relaxed);
     }
@@ -95,7 +103,7 @@ unsafe extern "system" fn DllGetClassObject(
     // SAFETY: checked non-null above; COM guarantees the pointees are valid
     // for the duration of the call.
     unsafe { *ppv = std::ptr::null_mut() };
-    if unsafe { *rclsid } != CLSID_MERIDIAN_IME {
+    if unsafe { *rclsid } != CLSID_FASTIME {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
     let unknown: IUnknown = factory::ClassFactory.into();
@@ -111,7 +119,7 @@ extern "system" fn DllCanUnloadNow() -> HRESULT {
     }
 }
 
-/// `regsvr32 meridian_ime_tsf.dll`: the whole registration, so no separate
+/// `regsvr32 fastime_tsf.dll`: the whole registration, so no separate
 /// tool is needed and the installer can use the standard verb.
 #[unsafe(no_mangle)]
 extern "system" fn DllRegisterServer() -> HRESULT {
@@ -141,13 +149,13 @@ mod tests {
 
     #[test]
     fn clsid_string_matches_constant() {
-        assert_eq!(registry::guid_string(&CLSID_MERIDIAN_IME), CLSID_MERIDIAN_IME_STR);
+        assert_eq!(registry::guid_string(&CLSID_FASTIME), CLSID_FASTIME_STR);
     }
 
     #[test]
     fn guids_are_distinct() {
         let all = [
-            CLSID_MERIDIAN_IME,
+            CLSID_FASTIME,
             GUID_PROFILE_PINYIN,
             GUID_PROFILE_ZHUYIN,
             GUID_DISPLAY_ATTR_INPUT,

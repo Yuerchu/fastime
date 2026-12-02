@@ -6,9 +6,9 @@
 //! training repository derives the same strings and its CI compares the two
 //! byte for byte, which is what pins the grid tables on both sides.
 
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_dict::normalize_syllable;
-use meridian_ime_dict::syllable::zhuyin_key_layout;
+use fastime_dict::SyllableTable;
+use fastime_dict::normalize_syllable;
+use fastime_dict::syllable::zhuyin_key_layout;
 
 use super::InputScheme;
 use super::grid::{GridIndex, SpellingHabit, grid_token_by_name};
@@ -55,7 +55,12 @@ fn keep_tone(policy: TonePolicy, rng: &mut u64) -> bool {
 
 /// The keys `scheme` types for space-separated toned pinyin
 /// (`"ni3 hao3"`). Errors name the first token that is not a syllable.
-pub fn keys_for(scheme: InputScheme, toned: &str, policy: TonePolicy, table: &SyllableTable) -> Result<String, String> {
+pub fn keys_for(
+    scheme: InputScheme,
+    toned: &str,
+    policy: TonePolicy,
+    table: &SyllableTable,
+) -> Result<String, String> {
     keys_for_habit(scheme, toned, policy, SpellingHabit::Pinyin, table)
 }
 
@@ -193,10 +198,15 @@ mod tests {
         let t = SyllableTable::new();
         let text = "wo3 men5 ming2 tian1 qu4 bei3 jing1 kan4 kan4 ba5";
         let a = keys_for(InputScheme::Grid, text, TonePolicy::Random(7), &t).unwrap();
-        assert_eq!(a, keys_for(InputScheme::Grid, text, TonePolicy::Random(7), &t).unwrap());
+        assert_eq!(
+            a,
+            keys_for(InputScheme::Grid, text, TonePolicy::Random(7), &t).unwrap()
+        );
         let all = keys_for(InputScheme::Grid, text, TonePolicy::All, &t).unwrap();
         let none = keys_for(InputScheme::Grid, text, TonePolicy::None, &t).unwrap();
-        assert!(none.chars().count() < a.chars().count() && a.chars().count() < all.chars().count());
+        assert!(
+            none.chars().count() < a.chars().count() && a.chars().count() < all.chars().count()
+        );
     }
 
     /// Every syllable, typed with a tone, is read back as itself.
@@ -210,7 +220,9 @@ mod tests {
                 let dag = parser.build_dag(&keys);
                 let n = keys.chars().count();
                 assert!(
-                    dag[0].iter().any(|e| e.complete && e.text == s && e.end == n),
+                    dag[0]
+                        .iter()
+                        .any(|e| e.complete && e.text == s && e.end == n),
                     "{scheme:?} does not read {s} back from {keys:?}"
                 );
             }
@@ -227,10 +239,24 @@ mod habit_tests {
     fn a_zhuyin_typist_keeps_the_e() {
         let t = SyllableTable::new();
         let z = |toned: &str| {
-            keys_for_habit(InputScheme::Grid, toned, TonePolicy::None, SpellingHabit::Zhuyin, &t).unwrap()
+            keys_for_habit(
+                InputScheme::Grid,
+                toned,
+                TonePolicy::None,
+                SpellingHabit::Zhuyin,
+                &t,
+            )
+            .unwrap()
         };
         let p = |toned: &str| {
-            keys_for_habit(InputScheme::Grid, toned, TonePolicy::None, SpellingHabit::Pinyin, &t).unwrap()
+            keys_for_habit(
+                InputScheme::Grid,
+                toned,
+                TonePolicy::None,
+                SpellingHabit::Pinyin,
+                &t,
+            )
+            .unwrap()
         };
         assert_eq!(z("dun"), grid_keys("d w e ng"));
         assert_eq!(z("dong"), grid_keys("d w e ng"));

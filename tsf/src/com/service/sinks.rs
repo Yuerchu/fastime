@@ -1,10 +1,11 @@
 //! The sinks that are not about keys: focus, the compartment, the profile,
 //! and the caret.
 
-use meridian_ime_proto::ClientMessage;
+use fastime_proto::ClientMessage;
 use windows::Win32::UI::TextServices::{
-    GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, ITfActiveLanguageProfileNotifySink_Impl, ITfCompartmentEventSink_Impl,
-    ITfContext, ITfDocumentMgr, ITfEditRecord, ITfTextEditSink_Impl, ITfThreadMgrEventSink_Impl,
+    GUID_COMPARTMENT_KEYBOARD_OPENCLOSE, ITfActiveLanguageProfileNotifySink_Impl,
+    ITfCompartmentEventSink_Impl, ITfContext, ITfDocumentMgr, ITfEditRecord, ITfTextEditSink_Impl,
+    ITfThreadMgrEventSink_Impl,
 };
 use windows_core::{BOOL, GUID, Interface, Ref, Result};
 
@@ -22,7 +23,11 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
     /// The focused document changed: whatever was being composed is left as
     /// it stands, the host forgets its buffer, and the new document's
     /// sensitivity is read.
-    fn OnSetFocus(&self, pdim_focus: Ref<'_, ITfDocumentMgr>, _pdim_prev: Ref<'_, ITfDocumentMgr>) -> Result<()> {
+    fn OnSetFocus(
+        &self,
+        pdim_focus: Ref<'_, ITfDocumentMgr>,
+        _pdim_prev: Ref<'_, ITfDocumentMgr>,
+    ) -> Result<()> {
         guarded("ThreadMgr::OnSetFocus", (), || {
             if self.shared.is_composing() || self.shared.has_composition() {
                 self.shared.finish_as_is();
@@ -31,10 +36,15 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
             self.shared.set_predicting(false);
             let session_id = self.client.borrow().session_id();
             if self.client.borrow().is_connected() {
-                let _ = self.client.borrow_mut().request(&ClientMessage::Reset { session_id });
+                let _ = self
+                    .client
+                    .borrow_mut()
+                    .request(&ClientMessage::Reset { session_id });
             }
             // SAFETY: COM call on a live document manager.
-            let top = pdim_focus.as_ref().and_then(|dim| unsafe { dim.GetTop() }.ok());
+            let top = pdim_focus
+                .as_ref()
+                .and_then(|dim| unsafe { dim.GetTop() }.ok());
             self.watch_edits(top.as_ref());
             if self.secure.get() {
                 return;
@@ -60,7 +70,12 @@ impl ITfThreadMgrEventSink_Impl for TextService_Impl {
 /// application; this catches the mouse, and anything else that moves the
 /// selection without a key. Our own commits move it too, and are skipped.
 impl ITfTextEditSink_Impl for TextService_Impl {
-    fn OnEndEdit(&self, _pic: Ref<'_, ITfContext>, _ec: u32, record: Ref<'_, ITfEditRecord>) -> Result<()> {
+    fn OnEndEdit(
+        &self,
+        _pic: Ref<'_, ITfContext>,
+        _ec: u32,
+        record: Ref<'_, ITfEditRecord>,
+    ) -> Result<()> {
         guarded("TextEdit::OnEndEdit", (), || {
             if self.shared.take_own_edit() || !self.shared.is_predicting() {
                 return;
@@ -92,13 +107,20 @@ impl ITfCompartmentEventSink_Impl for TextService_Impl {
 }
 
 impl ITfActiveLanguageProfileNotifySink_Impl for TextService_Impl {
-    fn OnActivated(&self, clsid: *const GUID, guid_profile: *const GUID, activated: BOOL) -> Result<()> {
+    fn OnActivated(
+        &self,
+        clsid: *const GUID,
+        guid_profile: *const GUID,
+        activated: BOOL,
+    ) -> Result<()> {
         guarded("Profile::OnActivated", (), || {
             // SAFETY: TSF passes valid GUID pointers.
-            let (Some(clsid), Some(profile)) = (unsafe { clsid.as_ref() }, unsafe { guid_profile.as_ref() }) else {
+            let (Some(clsid), Some(profile)) =
+                (unsafe { clsid.as_ref() }, unsafe { guid_profile.as_ref() })
+            else {
                 return;
             };
-            if *clsid != crate::com::CLSID_MERIDIAN_IME || !activated.as_bool() {
+            if *clsid != crate::com::CLSID_FASTIME || !activated.as_bool() {
                 return;
             }
             let profile = profile_of(profile);

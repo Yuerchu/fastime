@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
-use meridian_ime_dict::{DictFile, DictSet, DictWriter, Metadata, SyllableTable};
-use meridian_ime_engine::{Engine, MemoryLearner};
-use meridian_ime_proto::{
-    ClientKind, ClientMessage, ErrorCode, KeyEvent, Modifiers, PROTOCOL_VERSION, Profile, Rect, Scheme, ServerMessage,
+use fastime_dict::{DictFile, DictSet, DictWriter, Metadata, SyllableTable};
+use fastime_engine::{Engine, MemoryLearner};
+use fastime_proto::{
+    ClientKind, ClientMessage, ErrorCode, KeyEvent, Modifiers, PROTOCOL_VERSION, Profile, Rect,
+    Scheme, ServerMessage,
 };
-use meridian_ime_session::{Router, RouterConfig, SessionKey};
+use fastime_session::{Router, RouterConfig, SessionKey};
 
 fn router() -> (tempfile::TempDir, Router) {
     let dir = tempfile::tempdir().unwrap();
@@ -26,7 +27,11 @@ fn router() -> (tempfile::TempDir, Router) {
     let mut set = DictSet::new();
     set.add_file(DictFile::open(&path).unwrap());
     let engine = Arc::new(Engine::new(Arc::new(set)));
-    let router = Router::new(engine, Box::new(MemoryLearner::new()), RouterConfig::default());
+    let router = Router::new(
+        engine,
+        Box::new(MemoryLearner::new()),
+        RouterConfig::default(),
+    );
     (dir, router)
 }
 
@@ -120,7 +125,11 @@ fn two_connections_with_the_same_session_id_do_not_share_a_buffer() {
     r.handle(1, key(7, 'i'));
     match r.handle(2, key(7, 'n')) {
         ServerMessage::KeyResult { frame, .. } => {
-            assert_eq!(frame.preedit_text(), "n", "the second connection starts from nothing");
+            assert_eq!(
+                frame.preedit_text(),
+                "n",
+                "the second connection starts from nothing"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -133,10 +142,22 @@ fn focus_moving_to_another_session_resets_the_old_composition() {
     r.handle(1, hello(1, ClientKind::Ime, None));
     r.handle(2, hello(1, ClientKind::Ime, None));
     r.handle(1, key(1, 'n'));
-    assert_eq!(r.focused(), Some(SessionKey { conn: 1, session_id: 1 }));
+    assert_eq!(
+        r.focused(),
+        Some(SessionKey {
+            conn: 1,
+            session_id: 1
+        })
+    );
     assert!(r.focused_frame().is_some_and(|(f, _)| !f.is_empty()));
     r.handle(2, key(1, 'n'));
-    assert_eq!(r.focused(), Some(SessionKey { conn: 2, session_id: 1 }));
+    assert_eq!(
+        r.focused(),
+        Some(SessionKey {
+            conn: 2,
+            session_id: 1
+        })
+    );
     // Back on the first: its buffer was dropped when focus left.
     match r.handle(1, key(1, 'i')) {
         ServerMessage::KeyResult { frame, .. } => assert_eq!(frame.preedit_text(), "i"),
@@ -156,7 +177,13 @@ fn layout_and_focus_are_kept_per_session_and_disconnect_clears_them() {
         bottom: 4,
     };
     assert!(matches!(
-        r.handle(1, ClientMessage::Layout { session_id: 1, rect }),
+        r.handle(
+            1,
+            ClientMessage::Layout {
+                session_id: 1,
+                rect
+            }
+        ),
         ServerMessage::Ack
     ));
     assert_eq!(r.focused_frame().and_then(|(_, r)| r), Some(rect));
@@ -208,7 +235,11 @@ fn private_apps_from_the_config_mute_learning() {
         ServerMessage::KeyResult { commit, .. } => assert_eq!(commit.as_deref(), Some("你")),
         other => panic!("{other:?}"),
     }
-    assert_eq!(r.learner().weight("你"), 0, "nothing learned in a private app");
+    assert_eq!(
+        r.learner().weight("你"),
+        0,
+        "nothing learned in a private app"
+    );
 }
 
 #[test]
@@ -225,16 +256,22 @@ fn only_a_control_client_may_shut_down() {
     r.handle(2, hello(0, ClientKind::Control, None));
     assert!(r.is_control(2));
     assert_eq!(r.session_count(), 1, "a control client opens no session");
-    assert!(matches!(r.handle(2, ClientMessage::Shutdown), ServerMessage::Ack));
-    assert!(matches!(r.status(), ServerMessage::Status { sessions: 1, .. }));
+    assert!(matches!(
+        r.handle(2, ClientMessage::Shutdown),
+        ServerMessage::Ack
+    ));
+    assert!(matches!(
+        r.status(),
+        ServerMessage::Status { sessions: 1, .. }
+    ));
 }
 
 /// Remembers the hints of the last query.
 #[derive(Default)]
 struct HintListener(std::sync::Mutex<Vec<String>>);
 
-impl meridian_ime_engine::SentenceScorer for HintListener {
-    fn score(&self, req: &meridian_ime_engine::ScoreRequest<'_>) -> Vec<f64> {
+impl fastime_engine::SentenceScorer for HintListener {
+    fn score(&self, req: &fastime_engine::ScoreRequest<'_>) -> Vec<f64> {
         *self.0.lock().unwrap() = req.hints.to_vec();
         Vec::new()
     }

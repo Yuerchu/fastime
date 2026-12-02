@@ -20,8 +20,8 @@ pub use grid::GridScheme;
 pub use pinyin::PinyinScheme;
 pub use zhuyin::ZhuyinScheme;
 
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_proto::PreeditSegment;
+use fastime_dict::SyllableTable;
+use fastime_proto::PreeditSegment;
 
 /// One way of reading some keys as a syllable.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -29,9 +29,9 @@ use std::sync::OnceLock;
 
 use super::pinyin::{APOSTROPHE, raw_preedit, segment_dag, skip_apostrophes};
 use super::{SchemeParser, Segmentation, SyllableDag, SyllableEdge};
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_dict::syllable::{ZhuyinRole, zhuyin_role};
-use meridian_ime_proto::{PreeditKind, PreeditSegment};
+use fastime_dict::SyllableTable;
+use fastime_dict::syllable::{ZhuyinRole, zhuyin_role};
+use fastime_proto::{PreeditKind, PreeditSegment};
 use sha2::{Digest, Sha256};
 
 /// What position a key takes in a syllable.
@@ -245,7 +245,10 @@ impl GridIndex {
         let mut initials: HashMap<char, (char, Option<char>)> = HashMap::new();
         for line in data_lines(INITIALS_TABLE) {
             let fields: Vec<&str> = line.split('\t').map(str::trim).collect();
-            assert!(fields.len() == 2 || fields.len() == 3, "bad initials line {line:?}");
+            assert!(
+                fields.len() == 2 || fields.len() == 3,
+                "bad initials line {line:?}"
+            );
             let sym = fields[0].chars().next().expect("empty bopomofo");
             let key = tokens_of(fields[1]);
             assert!(key.len() == 1, "an initial is one key: {line:?}");
@@ -283,7 +286,9 @@ impl GridIndex {
 
         let mut spellings: HashMap<&'static str, Vec<Vec<char>>> = HashMap::new();
         for &syllable in table.syllables() {
-            let zhuyin = table.zhuyin_of(syllable).expect("every syllable has a zhuyin spelling");
+            let zhuyin = table
+                .zhuyin_of(syllable)
+                .expect("every syllable has a zhuyin spelling");
             let mut chars = zhuyin.chars().peekable();
             let (initial, precise_initial) = match chars.peek() {
                 Some(&c) if zhuyin_role(c) == Some(ZhuyinRole::Initial) => {
@@ -436,13 +441,20 @@ impl GridIndex {
     /// tap on each key types, no long press.
     pub fn spelling_for(&self, syllable: &str, habit: SpellingHabit) -> Option<&[char]> {
         match habit {
-            SpellingHabit::Pinyin => self.spellings.get(syllable).and_then(|s| s.first()).map(Vec::as_slice),
+            SpellingHabit::Pinyin => self
+                .spellings
+                .get(syllable)
+                .and_then(|s| s.first())
+                .map(Vec::as_slice),
             SpellingHabit::Zhuyin => self.zhuyin_spellings.get(syllable).map(Vec::as_slice),
         }
     }
 
     pub fn spellings_of(&self, syllable: &str) -> &[Vec<char>] {
-        self.spellings.get(syllable).map(Vec::as_slice).unwrap_or(&[])
+        self.spellings
+            .get(syllable)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     /// Every spelling that more than one syllable shares.
@@ -469,7 +481,9 @@ fn cover(group: &[&str], allowed: &[&str], all: &[&'static str], out: &mut Vec<S
         lcp = lcp.min(common_prefix_len(first, s));
     }
     let prefix = &first[..lcp];
-    let leaks = all.iter().any(|s| s.starts_with(prefix) && !allowed.contains(s));
+    let leaks = all
+        .iter()
+        .any(|s| s.starts_with(prefix) && !allowed.contains(s));
     if !leaks {
         out.push(prefix.to_string());
         return;
@@ -548,7 +562,11 @@ impl SchemeParser for GridScheme {
                 }
                 seq.push(t.key);
                 let end = i + 1;
-                let tone = if end < n { tone_number(toks[end]) } else { None };
+                let tone = if end < n {
+                    tone_number(toks[end])
+                } else {
+                    None
+                };
                 let tone_next = tone.is_some() || (end < n && is_tone(toks[end]));
                 // A tone right after the syllable belongs to it; a 分词 after
                 // that (or instead) is absorbed the way pinyin's apostrophe is.
@@ -639,7 +657,10 @@ mod tests {
     }
 
     fn edges_at(dag: &SyllableDag, at: usize) -> Vec<(String, usize, bool)> {
-        dag[at].iter().map(|e| (e.text.clone(), e.end, e.complete)).collect()
+        dag[at]
+            .iter()
+            .map(|e| (e.text.clone(), e.end, e.complete))
+            .collect()
     }
 
     fn e(text: &str, end: usize, complete: bool) -> (String, usize, bool) {
@@ -738,7 +759,13 @@ mod tests {
             shared += 1;
             let first = folded(&t, members[0]);
             for m in &members[1..] {
-                assert_eq!(folded(&t, m), first, "{:?} merges {} and {m}", seq, members[0]);
+                assert_eq!(
+                    folded(&t, m),
+                    first,
+                    "{:?} merges {} and {m}",
+                    seq,
+                    members[0]
+                );
             }
         }
         assert!(shared > 50, "the fuzzy classes exist ({shared})");
@@ -755,11 +782,17 @@ mod tests {
         let dong: Vec<char> = k("d o ng").chars().collect();
         assert_eq!(idx.syllables_of(&dong), &["dong"], "o ng reads only ong");
         let dwng: Vec<char> = k("d w ng").chars().collect();
-        assert!(idx.syllables_of(&dwng).contains(&"dong") && idx.syllables_of(&dwng).contains(&"dun"));
-        // weng has no initial; `o ng` would read as the syllable `o`.
-        assert!(!idx.spellings_of("weng").contains(&k("o ng").chars().collect()));
         assert!(
-            idx.spellings_of("yong").contains(&k("y o ng").chars().collect()),
+            idx.syllables_of(&dwng).contains(&"dong") && idx.syllables_of(&dwng).contains(&"dun")
+        );
+        // weng has no initial; `o ng` would read as the syllable `o`.
+        assert!(
+            !idx.spellings_of("weng")
+                .contains(&k("o ng").chars().collect())
+        );
+        assert!(
+            idx.spellings_of("yong")
+                .contains(&k("y o ng").chars().collect()),
             "y o ng starts on a medial, so it is kept"
         );
     }
@@ -769,7 +802,10 @@ mod tests {
     fn precise_keys_read_exactly_one_syllable() {
         let t = SyllableTable::new();
         let idx = GridIndex::get(&t);
-        let one = |names: &str| -> Vec<&str> { idx.syllables_of(&k(names).chars().collect::<Vec<_>>()).to_vec() };
+        let one = |names: &str| -> Vec<&str> {
+            idx.syllables_of(&k(names).chars().collect::<Vec<_>>())
+                .to_vec()
+        };
         assert_eq!(one("z_ w -ng"), vec!["zong"]);
         assert_eq!(one("zh w -ng"), vec!["zhong"]);
         assert_eq!(one("zh w -n"), vec!["zhun"]);
@@ -787,7 +823,9 @@ mod tests {
         assert_eq!(one("sh"), vec!["shi"]);
         assert_eq!(one("s_"), vec!["si"]);
         // A precise key never reads a syllable its fuzzy key would not.
-        assert!(one("b -n").is_empty() && one("zh a").contains(&"zha") && !one("zh a").contains(&"za"));
+        assert!(
+            one("b -n").is_empty() && one("zh a").contains(&"zha") && !one("zh a").contains(&"za")
+        );
     }
 
     #[test]
@@ -797,7 +835,10 @@ mod tests {
         let dag = p.build_dag(&k("zh g"));
         let at0 = edges_at(&dag, 0);
         assert!(at0.contains(&e("zh", 1, false)));
-        assert!(!at0.contains(&e("z", 1, false)), "the dental reading is gone");
+        assert!(
+            !at0.contains(&e("z", 1, false)),
+            "the dental reading is gone"
+        );
     }
 
     #[test]
@@ -839,7 +880,10 @@ mod tests {
         assert_eq!(texts, vec!["ni", "hao"]);
         // A tone after an unfinished syllable leaves the end unreachable.
         assert!(p.segment(&k("n t3")).is_empty());
-        assert!(p.build_dag(&k("t3 n y"))[0].is_empty(), "a tone first has no edges");
+        assert!(
+            p.build_dag(&k("t3 n y"))[0].is_empty(),
+            "a tone first has no edges"
+        );
     }
 
     #[test]
@@ -858,7 +902,12 @@ mod tests {
     fn preedit_shows_labels_not_private_use() {
         let t = SyllableTable::new();
         let p = GridScheme::new(&t);
-        for keys in [k("n y t3 h ao t3"), k("z w ng g w o"), k("n t3"), k("ng ng ai")] {
+        for keys in [
+            k("n y t3 h ao t3"),
+            k("z w ng g w o"),
+            k("n t3"),
+            k("ng ng ai"),
+        ] {
             let seg = p.segment(&keys);
             let text: String = p.preedit(&keys, &seg).into_iter().map(|s| s.text).collect();
             assert!(
@@ -898,11 +947,18 @@ mod tests {
         assert_eq!(one.edges[0].text, "xian");
         let two = p.segment(&xi_an);
         assert_eq!(
-            two.edges.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            two.edges
+                .iter()
+                .map(|e| e.text.as_str())
+                .collect::<Vec<_>>(),
             ["xi", "an"],
             "{two:?}"
         );
-        assert_eq!(two.edges[0].end, k("x y").chars().count() + 1, "the break is absorbed");
+        assert_eq!(
+            two.edges[0].end,
+            k("x y").chars().count() + 1,
+            "the break is absorbed"
+        );
     }
 
     #[test]

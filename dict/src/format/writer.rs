@@ -84,7 +84,11 @@ impl DictWriter {
     }
 
     pub fn total_frequency(&self) -> u64 {
-        self.codes.values().flat_map(|t| t.values()).map(|&f| f as u64).sum()
+        self.codes
+            .values()
+            .flat_map(|t| t.values())
+            .map(|&f| f as u64)
+            .sum()
     }
 
     /// Infers the entry class from what has been added.
@@ -107,7 +111,11 @@ impl DictWriter {
                 }
             }
         }
-        if saw_latin { DictKind::Latin } else { DictKind::Chinese }
+        if saw_latin {
+            DictKind::Latin
+        } else {
+            DictKind::Chinese
+        }
     }
 
     /// Writes the dictionary to `path`. `meta` is stored as given except for
@@ -115,7 +123,12 @@ impl DictWriter {
     /// which are filled in from what was added. `table` supplies the
     /// abbreviation keys; codes it does not recognise get no abbreviation and
     /// are otherwise kept.
-    pub fn write(&self, path: &Path, meta: &Metadata, table: &SyllableTable) -> Result<WriterStats, DictError> {
+    pub fn write(
+        &self,
+        path: &Path,
+        meta: &Metadata,
+        table: &SyllableTable,
+    ) -> Result<WriterStats, DictError> {
         const MAX_ENTRIES: u64 = u32::MAX as u64;
         if self.entries > MAX_ENTRIES {
             return Err(DictError::TooManyEntries {
@@ -339,7 +352,10 @@ fn temp_path(path: &Path) -> std::path::PathBuf {
     path.with_file_name(format!(".{name}.tmp-{}", std::process::id()))
 }
 
-pub(crate) fn write_sections(path: &Path, sections: &[(&[u8; 4], &[u8])]) -> Result<u64, DictError> {
+pub(crate) fn write_sections(
+    path: &Path,
+    sections: &[(&[u8; 4], &[u8])],
+) -> Result<u64, DictError> {
     let mut file = BufWriter::new(File::create(path)?);
     let table_end = HEADER_SIZE + sections.len() * SECTION_ENTRY_SIZE;
     let mut offset = align_up(table_end);

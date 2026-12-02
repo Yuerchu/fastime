@@ -143,7 +143,9 @@ pub struct DictSet {
 
 impl std::fmt::Debug for DictSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DictSet").field("sources", &self.sources.len()).finish()
+        f.debug_struct("DictSet")
+            .field("sources", &self.sources.len())
+            .finish()
     }
 }
 
@@ -177,7 +179,11 @@ impl DictSet {
     /// Adds (or replaces, if one exists) the user's own words.
     pub fn set_user_words(&mut self, words: &[UserWord]) -> SourceId {
         let dict = UserDict::new(words, &self.table);
-        if let Some(i) = self.sources.iter().position(|s| matches!(s, Source::User(_))) {
+        if let Some(i) = self
+            .sources
+            .iter()
+            .position(|s| matches!(s, Source::User(_)))
+        {
             self.sources[i] = Source::User(dict);
             return i as SourceId;
         }
@@ -221,7 +227,11 @@ impl DictSet {
     }
 
     /// Hits for a span of syllable slots without tone filtering.
-    pub fn lookup_pattern(&self, pattern: &[SyllablePattern<'_>], limits: &LookupLimits) -> Vec<Hit> {
+    pub fn lookup_pattern(
+        &self,
+        pattern: &[SyllablePattern<'_>],
+        limits: &LookupLimits,
+    ) -> Vec<Hit> {
         self.lookup_pattern_toned(pattern, ToneQuery::NONE, limits)
     }
 
@@ -292,15 +302,22 @@ impl DictSet {
                             continue;
                         }
                         for e in f.lookup_prefix(&prefix, pattern.len(), limits.max_prefix_keys) {
-                            if tone_query.is_constrained() && tone_query.matches(e.tones) == ToneMatch::Mismatch {
+                            if tone_query.is_constrained()
+                                && tone_query.matches(e.tones) == ToneMatch::Mismatch
+                            {
                                 continue;
                             }
                             acc.push(hit_of(&e, i as SourceId, norm));
                         }
                     }
                     Source::User(u) => {
-                        let start = u.codes_sorted.partition_point(|c| c.as_str() < prefix.as_str());
-                        for code in u.codes_sorted[start..].iter().take_while(|c| c.starts_with(&prefix)) {
+                        let start = u
+                            .codes_sorted
+                            .partition_point(|c| c.as_str() < prefix.as_str());
+                        for code in u.codes_sorted[start..]
+                            .iter()
+                            .take_while(|c| c.starts_with(&prefix))
+                        {
                             if code.split(' ').count() != pattern.len() {
                                 continue;
                             }
@@ -383,7 +400,10 @@ impl DictSet {
                     }
                     let start = u.codes_sorted.partition_point(|c| c.as_str() < prefix);
                     let mut keys = 0;
-                    for code in u.codes_sorted[start..].iter().take_while(|c| c.starts_with(prefix)) {
+                    for code in u.codes_sorted[start..]
+                        .iter()
+                        .take_while(|c| c.starts_with(prefix))
+                    {
                         keys += 1;
                         if keys > limits.max_prefix_keys {
                             break;
@@ -467,7 +487,9 @@ fn abbr_key_of(pattern: &[SyllablePattern<'_>], table: &SyllableTable) -> String
 fn matches_pattern(code: &str, pattern: &[SyllablePattern<'_>]) -> bool {
     let mut syllables = code.split(' ');
     for p in pattern {
-        let Some(s) = syllables.next() else { return false };
+        let Some(s) = syllables.next() else {
+            return false;
+        };
         if p.complete {
             if s != p.text {
                 return false;
@@ -507,7 +529,10 @@ fn user_hit(code: &str, text: &str, weight: u32, denominator: f64, source: Sourc
 /// produced exact tone-matched hits in the same span.
 fn finish_toned(mut acc: Merger, tone_query: ToneQuery, max: usize) -> Vec<Hit> {
     if tone_query.is_constrained() {
-        let has_exact = acc.hits.iter().any(|h| tone_query.matches(h.tones) == ToneMatch::Exact);
+        let has_exact = acc
+            .hits
+            .iter()
+            .any(|h| tone_query.matches(h.tones) == ToneMatch::Exact);
         if has_exact {
             for h in &mut acc.hits {
                 if tone_query.matches(h.tones) != ToneMatch::Exact {
@@ -545,8 +570,11 @@ impl Merger {
     }
 
     fn finish(mut self, max: usize) -> Vec<Hit> {
-        self.hits
-            .sort_by(|a, b| b.log_prob.partial_cmp(&a.log_prob).unwrap_or(std::cmp::Ordering::Equal));
+        self.hits.sort_by(|a, b| {
+            b.log_prob
+                .partial_cmp(&a.log_prob)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         self.hits.truncate(max);
         self.hits
     }
@@ -591,9 +619,17 @@ mod tests {
         let base = file(
             dir.path(),
             "base",
-            &[("ni hao", "你好", 900), ("ni hao", "拟好", 10), ("ni", "你", 1000)],
+            &[
+                ("ni hao", "你好", 900),
+                ("ni hao", "拟好", 10),
+                ("ni", "你", 1000),
+            ],
         );
-        let domain = file(dir.path(), "domain", &[("ni hao", "你好", 1), ("ni hao", "泥嚎", 100)]);
+        let domain = file(
+            dir.path(),
+            "domain",
+            &[("ni hao", "你好", 1), ("ni hao", "泥嚎", 100)],
+        );
         let mut set = DictSet::new();
         set.add_file(base);
         set.add_file(domain);
@@ -639,7 +675,10 @@ mod tests {
             texts(&set.lookup_pattern(&[p("ni", true), p("h", false)], &limits)),
             vec!["你好", "你很"]
         );
-        assert_eq!(texts(&set.lookup_pattern(&[p("n", false)], &limits)), vec!["你", "那"]);
+        assert_eq!(
+            texts(&set.lookup_pattern(&[p("n", false)], &limits)),
+            vec!["你", "那"]
+        );
         assert_eq!(
             texts(&set.lookup_pattern(&[p("n", false), p("h", false)], &limits)),
             vec!["你好", "你很", "怒号"]
@@ -656,7 +695,10 @@ mod tests {
             texts(&set.lookup_pattern(&[p("zh", false), p("guo", true)], &limits)),
             vec!["中国", "智果"]
         );
-        assert!(set.lookup_pattern(&[p("ni", true), p("x", false)], &limits).is_empty());
+        assert!(
+            set.lookup_pattern(&[p("ni", true), p("x", false)], &limits)
+                .is_empty()
+        );
         let capped = set.lookup_pattern(
             &[p("n", false)],
             &LookupLimits {
@@ -692,11 +734,16 @@ mod tests {
             vec!["妮好", "你好"]
         );
         assert_eq!(
-            texts(&set.lookup_pattern(&[p("ni", true), p("h", false)], &LookupLimits::default())).len(),
+            texts(&set.lookup_pattern(&[p("ni", true), p("h", false)], &LookupLimits::default()))
+                .len(),
             2
         );
         set.set_user_words(&[]);
-        assert_eq!(set.lookup("ni hao").len(), 1, "replacing user words drops the old ones");
+        assert_eq!(
+            set.lookup("ni hao").len(),
+            1,
+            "replacing user words drops the old ones"
+        );
         let empty = DictSet::new();
         assert!(empty.is_empty());
         assert!(empty.lookup("ni").is_empty());
@@ -735,7 +782,10 @@ mod tests {
             "merged by text, best score kept"
         );
         assert!(hits[0].user);
-        assert_eq!(hits[1].source, 1, "中国队 at the domain file's 900, not the base's 100");
+        assert_eq!(
+            hits[1].source, 1,
+            "中国队 at the domain file's 900, not the base's 100"
+        );
         assert_eq!(set.continuations("中国", 1, true).len(), 1);
         assert_eq!(
             texts(&set.continuations("中国", 8, false)),
@@ -761,7 +811,10 @@ mod tests {
             e_rows.push((format!("e a{i:03}"), format!("恶{i}"), 1));
         }
         e_rows.push(("example".into(), "example".into(), 1));
-        let borrowed: Vec<(&str, &str, u32)> = e_rows.iter().map(|(c, t, f)| (c.as_str(), t.as_str(), *f)).collect();
+        let borrowed: Vec<(&str, &str, u32)> = e_rows
+            .iter()
+            .map(|(c, t, f)| (c.as_str(), t.as_str(), *f))
+            .collect();
         let mixed = file(dir.path(), "mixed", &borrowed);
         assert!(!mixed.is_latin(), "a file that also holds 恶 is not latin");
         let mut mixed_set = DictSet::new();
@@ -780,19 +833,30 @@ mod tests {
         let chinese = file(
             dir.path(),
             "cn",
-            &[("e", "恶", 1000), ("e xiang", "恶心", 100), ("xin", "心", 400)],
+            &[
+                ("e", "恶", 1000),
+                ("e xiang", "恶心", 100),
+                ("xin", "心", 400),
+            ],
         );
         let latin = file(
             dir.path(),
             "en",
-            &[("example", "example", 10), ("exam", "exam", 8), ("each", "each", 1)],
+            &[
+                ("example", "example", 10),
+                ("exam", "exam", 8),
+                ("each", "each", 1),
+            ],
         );
         assert!(latin.is_latin());
         assert!(!chinese.is_latin());
         let mut set = DictSet::new();
         set.add_file(chinese);
         set.add_file(latin);
-        assert_eq!(texts(&set.lookup_latin("example", &limits)), vec!["example"]);
+        assert_eq!(
+            texts(&set.lookup_latin("example", &limits)),
+            vec!["example"]
+        );
         let ex_hits = set.lookup_latin("ex", &limits);
         let ex = texts(&ex_hits);
         assert!(ex.contains(&"example"), "{ex:?}");

@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use meridian_ime_dict::SyllableTable;
+use fastime_dict::SyllableTable;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -132,7 +132,9 @@ impl Bundle {
     pub fn open(dir: &Path, table: &SyllableTable) -> Result<Bundle, BundleError> {
         let manifest = read_manifest(dir)?;
         if manifest.format > BUNDLE_FORMAT {
-            return Err(BundleError::NewerFormat { found: manifest.format });
+            return Err(BundleError::NewerFormat {
+                found: manifest.format,
+            });
         }
         if !manifest.scale.is_finite() || manifest.scale <= 0.0 {
             return Err(BundleError::Invalid(format!(
@@ -148,7 +150,7 @@ impl Bundle {
                 return Err(BundleError::Missing(required));
             }
         }
-        let grid = meridian_ime_engine::grid_table_sha256();
+        let grid = fastime_engine::grid_table_sha256();
         if manifest.grid_table_sha256 != grid {
             return Err(BundleError::WrongTable {
                 what: "grid",
@@ -211,7 +213,10 @@ fn check_file(dir: &Path, name: &str, entry: &FileEntry) -> Result<(), BundleErr
         hasher.update(&buf[..n]);
     }
     if bytes != entry.bytes {
-        return Err(mismatch(format!("{bytes} bytes, manifest says {}", entry.bytes)));
+        return Err(mismatch(format!(
+            "{bytes} bytes, manifest says {}",
+            entry.bytes
+        )));
     }
     let sha = format!("{:x}", hasher.finalize());
     if sha != entry.sha256 {
@@ -231,7 +236,10 @@ pub fn choose(models_dir: &Path) -> Option<PathBuf> {
     let mut found: Vec<(bool, String, PathBuf)> = Vec::new();
     for entry in entries.flatten() {
         let dir = entry.path();
-        let hidden = entry.file_name().to_str().is_none_or(|n| n.starts_with('.'));
+        let hidden = entry
+            .file_name()
+            .to_str()
+            .is_none_or(|n| n.starts_with('.'));
         if !dir.is_dir() || hidden {
             continue;
         }
@@ -254,7 +262,11 @@ pub(crate) mod testutil {
 
     /// Writes a bundle with the given files and a manifest describing them,
     /// then applies `edit` to the manifest JSON before it is written.
-    pub fn write_bundle(dir: &Path, files: &[(&str, &[u8])], edit: impl FnOnce(&mut serde_json::Value)) {
+    pub fn write_bundle(
+        dir: &Path,
+        files: &[(&str, &[u8])],
+        edit: impl FnOnce(&mut serde_json::Value),
+    ) {
         std::fs::create_dir_all(dir).unwrap();
         let mut listed = serde_json::Map::new();
         for (name, bytes) in files {
@@ -277,12 +289,16 @@ pub(crate) mod testutil {
             "budget_ms": { "desktop": 25, "mobile": 40 },
             "limits": { "max_hints": 16, "max_left": 8, "max_right": 4, "max_keys": 12, "max_text": 6 },
             "schemes": ["pinyin", "zhuyin", "grid"],
-            "grid_table_sha256": meridian_ime_engine::grid_table_sha256(),
+            "grid_table_sha256": fastime_engine::grid_table_sha256(),
             "syllable_table_sha256": SyllableTable::new().sha256(),
             "files": listed,
         });
         edit(&mut manifest);
-        std::fs::write(dir.join(MANIFEST_FILE), serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+        std::fs::write(
+            dir.join(MANIFEST_FILE),
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
     }
 }
 
@@ -315,9 +331,14 @@ mod tests {
     #[test]
     fn another_grid_table_is_refused() {
         let dir = tempfile::tempdir().unwrap();
-        write_bundle(dir.path(), FILES, |m| m["grid_table_sha256"] = "0".repeat(64).into());
+        write_bundle(dir.path(), FILES, |m| {
+            m["grid_table_sha256"] = "0".repeat(64).into()
+        });
         let err = Bundle::open(dir.path(), &SyllableTable::new()).unwrap_err();
-        assert!(matches!(err, BundleError::WrongTable { what: "grid", .. }), "{err}");
+        assert!(
+            matches!(err, BundleError::WrongTable { what: "grid", .. }),
+            "{err}"
+        );
     }
 
     #[test]
@@ -337,22 +358,32 @@ mod tests {
         write_bundle(dir.path(), FILES, |m| {
             m["files"]["../escape"] = serde_json::json!({ "sha256": "x", "bytes": 0 })
         });
-        assert!(matches!(Bundle::open(dir.path(), &t), Err(BundleError::Invalid(_))));
+        assert!(matches!(
+            Bundle::open(dir.path(), &t),
+            Err(BundleError::Invalid(_))
+        ));
         write_bundle(dir.path(), &[(VOCAB_FILE, b"{}")], |_| {});
         assert!(matches!(
             Bundle::open(dir.path(), &t),
             Err(BundleError::Missing(MODEL_FILE))
         ));
         write_bundle(dir.path(), FILES, |m| m["scale"] = 0.0.into());
-        assert!(matches!(Bundle::open(dir.path(), &t), Err(BundleError::Invalid(_))));
+        assert!(matches!(
+            Bundle::open(dir.path(), &t),
+            Err(BundleError::Invalid(_))
+        ));
     }
 
     #[test]
     fn a_personal_bundle_is_chosen_first_then_the_newest() {
         let models = tempfile::tempdir().unwrap();
         assert_eq!(choose(models.path()), None);
-        write_bundle(&models.path().join("a"), FILES, |m| m["version"] = "2026.10.0".into());
-        write_bundle(&models.path().join("b"), FILES, |m| m["version"] = "2026.11.0".into());
+        write_bundle(&models.path().join("a"), FILES, |m| {
+            m["version"] = "2026.10.0".into()
+        });
+        write_bundle(&models.path().join("b"), FILES, |m| {
+            m["version"] = "2026.11.0".into()
+        });
         assert_eq!(choose(models.path()), Some(models.path().join("b")));
         write_bundle(&models.path().join("mine"), FILES, |m| {
             m["personal"] = true.into();

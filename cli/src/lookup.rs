@@ -4,9 +4,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-use meridian_ime_dict::Catalog;
-use meridian_ime_engine::{CandidateSource, Engine, MemoryLearner, Query, SpanCache};
-use meridian_ime_proto::PreeditKind;
+use fastime_dict::Catalog;
+use fastime_engine::{CandidateSource, Engine, MemoryLearner, Query, SpanCache};
+use fastime_proto::PreeditKind;
 
 use crate::Args;
 
@@ -57,12 +57,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
 /// Every `.mdict` under `<data-dir>/dicts`, in name order, as one engine.
 /// Returns the names beside it for the report line.
 ///
-/// The catalog (`meridian_ime_dict::catalog`) is still a placeholder, so the
+/// The catalog (`fastime_dict::catalog`) is still a placeholder, so the
 /// files are opened directly; once `Catalog::load(..).open_all(..)` exists this
 /// should go through it so disabled dictionaries stay out.
 pub(crate) fn open_engine(data_dir: &Path) -> Result<(Engine, Vec<String>), String> {
     let dicts_dir = data_dir.join("dicts");
-    let catalog = Catalog::load(&dicts_dir).map_err(|e| format!("cannot read the dictionary catalog: {e}"))?;
+    let catalog = Catalog::load(&dicts_dir)
+        .map_err(|e| format!("cannot read the dictionary catalog: {e}"))?;
     let (set, failures) = catalog.open_all_report(&dicts_dir);
     for (file, err) in &failures {
         eprintln!("warning: {file}: {err}");
@@ -75,7 +76,7 @@ pub(crate) fn open_engine(data_dir: &Path) -> Result<(Engine, Vec<String>), Stri
         .collect();
     if set.is_empty() {
         return Err(format!(
-            "no dictionary in {}; import one first: meridian-ime import <file.dict.yaml> --data-dir {}",
+            "no dictionary in {}; import one first: fastime import <file.dict.yaml> --data-dir {}",
             dicts_dir.display(),
             data_dir.display()
         ));

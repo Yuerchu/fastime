@@ -3,8 +3,8 @@
 
 use std::time::Instant;
 
-use meridian_ime_config::ImeDirs;
-use meridian_ime_dict::{Catalog, SyllableTable, Upgrade, upgrade_in_place};
+use fastime_config::ImeDirs;
+use fastime_dict::{Catalog, SyllableTable, Upgrade, upgrade_in_place};
 
 use crate::Args;
 
@@ -18,7 +18,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     for entry in &catalog.entries {
         let started = Instant::now();
         match upgrade_in_place(&dicts_dir.join(&entry.file), &table) {
-            Ok(Upgrade::Current { version }) => println!("{}: already version {version}", entry.name),
+            Ok(Upgrade::Current { version }) => {
+                println!("{}: already version {version}", entry.name)
+            }
             Ok(Upgrade::Upgraded { from, entries }) => println!(
                 "{}: upgraded from version {from}, {entries} entries in {:.1?}",
                 entry.name,

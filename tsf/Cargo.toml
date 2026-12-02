@@ -1,13 +1,13 @@
 [package]
-name = "meridian-ime-tsf"
+name = "fastime-tsf"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-or-later"
+license = "GPL-3.0-only"
 authors = ["于小丘 Yuerchu <admin@yuxiaoqiu.cn>"]
-description = "Meridian 输入法的 TSF 文本服务（进入每个应用进程的 DLL；不含引擎）"
+description = "FastIME 的 TSF 文本服务（进入每个应用进程的 DLL；不含引擎）"
 
 [lib]
-name = "meridian_ime_tsf"
+name = "fastime_tsf"
 crate-type = ["cdylib", "rlib"]
 
 [lints.clippy]
@@ -20,7 +20,7 @@ missing_safety_doc = "allow"
 not_unsafe_ptr_arg_deref = "allow"
 
 [dependencies]
-meridian-ime-proto = { path = "../proto" }
+fastime-proto = { path = "../proto" }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

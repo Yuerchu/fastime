@@ -15,9 +15,9 @@
 //! longer syllable earlier" is a fact about the DAG rather than the script.
 
 use super::{SchemeParser, Segmentation, SyllableDag, SyllableEdge};
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_dict::syllable::MAX_SYLLABLE_LEN;
-use meridian_ime_proto::{PreeditKind, PreeditSegment};
+use fastime_dict::SyllableTable;
+use fastime_dict::syllable::MAX_SYLLABLE_LEN;
+use fastime_proto::{PreeditKind, PreeditSegment};
 
 /// The forced-boundary key.
 pub const APOSTROPHE: char = '\'';
@@ -165,7 +165,12 @@ pub(crate) fn segment_dag(dag: &SyllableDag) -> Segmentation {
         if a.incomplete != b.incomplete {
             return a.incomplete < b.incomplete;
         }
-        for ((ea, sa), (eb, sb)) in a.edges.iter().zip(&a.starts).zip(b.edges.iter().zip(&b.starts)) {
+        for ((ea, sa), (eb, sb)) in a
+            .edges
+            .iter()
+            .zip(&a.starts)
+            .zip(b.edges.iter().zip(&b.starts))
+        {
             let (la, lb) = (ea.end - sa, eb.end - sb);
             if la != lb {
                 return la > lb;
@@ -182,7 +187,9 @@ pub(crate) fn segment_dag(dag: &SyllableDag) -> Segmentation {
         incomplete: 0,
     });
     for start in 0..n {
-        let Some(reading) = best[start].clone() else { continue };
+        let Some(reading) = best[start].clone() else {
+            continue;
+        };
         for edge in &dag[start] {
             let mut next = reading.clone();
             next.edges.push(edge.clone());
@@ -208,7 +215,10 @@ mod tests {
     use super::*;
 
     fn edges_at(dag: &SyllableDag, at: usize) -> Vec<(String, usize, bool)> {
-        dag[at].iter().map(|e| (e.text.clone(), e.end, e.complete)).collect()
+        dag[at]
+            .iter()
+            .map(|e| (e.text.clone(), e.end, e.complete))
+            .collect()
     }
 
     fn reading(table: &SyllableTable, keys: &str) -> Vec<(String, bool)> {
@@ -227,8 +237,14 @@ mod tests {
     #[test]
     fn greedy_first() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "kaifa"), vec![("kai".into(), true), ("fa".into(), true)]);
-        assert_eq!(reading(&t, "nihao"), vec![("ni".into(), true), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "kaifa"),
+            vec![("kai".into(), true), ("fa".into(), true)]
+        );
+        assert_eq!(
+            reading(&t, "nihao"),
+            vec![("ni".into(), true), ("hao".into(), true)]
+        );
         assert_eq!(
             reading(&t, "zhongguo"),
             vec![("zhong".into(), true), ("guo".into(), true)]
@@ -259,21 +275,36 @@ mod tests {
         );
         assert!(!at0.iter().any(|(s, _, _)| s == "xian"));
         assert!(dag[2].is_empty(), "nothing starts on the apostrophe");
-        assert_eq!(reading(&t, "xi'an"), vec![("xi".into(), true), ("an".into(), true)]);
+        assert_eq!(
+            reading(&t, "xi'an"),
+            vec![("xi".into(), true), ("an".into(), true)]
+        );
         let p = PinyinScheme::new(&t);
         let seg = p.segment("xi'an");
         assert_eq!(seg.starts, vec![0, 3]);
-        assert_eq!(reading(&t, "n'hao"), vec![("n".into(), false), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "n'hao"),
+            vec![("n".into(), false), ("hao".into(), true)]
+        );
         assert_eq!(reading(&t, "xi'"), vec![("xi".into(), true)]);
-        assert!(reading(&t, "'xi").is_empty(), "a leading boundary parses nothing");
+        assert!(
+            reading(&t, "'xi").is_empty(),
+            "a leading boundary parses nothing"
+        );
     }
 
     #[test]
     fn trailing_partial() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "nih"), vec![("ni".into(), true), ("h".into(), false)]);
+        assert_eq!(
+            reading(&t, "nih"),
+            vec![("ni".into(), true), ("h".into(), false)]
+        );
         assert_eq!(reading(&t, "zho"), vec![("zho".into(), false)]);
-        assert_eq!(reading(&t, "nizho"), vec![("ni".into(), true), ("zho".into(), false)]);
+        assert_eq!(
+            reading(&t, "nizho"),
+            vec![("ni".into(), true), ("zho".into(), false)]
+        );
         let dag = PinyinScheme::new(&t).build_dag("zho");
         assert_eq!(
             edges_at(&dag, 0),
@@ -290,18 +321,31 @@ mod tests {
     #[test]
     fn initials_only() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "nh"), vec![("n".into(), false), ("h".into(), false)]);
-        assert_eq!(reading(&t, "zhg"), vec![("zh".into(), false), ("g".into(), false)]);
+        assert_eq!(
+            reading(&t, "nh"),
+            vec![("n".into(), false), ("h".into(), false)]
+        );
+        assert_eq!(
+            reading(&t, "zhg"),
+            vec![("zh".into(), false), ("g".into(), false)]
+        );
         assert_eq!(reading(&t, "n"), vec![("n".into(), false)]);
     }
 
     #[test]
     fn mixed() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "nhao"), vec![("n".into(), false), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "nhao"),
+            vec![("n".into(), false), ("hao".into(), true)]
+        );
         assert_eq!(
             reading(&t, "nihaom"),
-            vec![("ni".into(), true), ("hao".into(), true), ("m".into(), false)]
+            vec![
+                ("ni".into(), true),
+                ("hao".into(), true),
+                ("m".into(), false)
+            ]
         );
     }
 
@@ -330,7 +374,8 @@ mod tests {
         let p = PinyinScheme::new(&t);
         let seg = p.segment("nih");
         let pre = p.preedit("nih", &seg);
-        let shape: Vec<(&str, PreeditKind)> = pre.iter().map(|s| (s.text.as_str(), s.kind)).collect();
+        let shape: Vec<(&str, PreeditKind)> =
+            pre.iter().map(|s| (s.text.as_str(), s.kind)).collect();
         assert_eq!(
             shape,
             vec![

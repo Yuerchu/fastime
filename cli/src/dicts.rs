@@ -1,7 +1,7 @@
 //! `dicts [--data-dir D]`: the catalog as a table.
 
-use meridian_ime_config::ImeDirs;
-use meridian_ime_dict::Catalog;
+use fastime_config::ImeDirs;
+use fastime_dict::Catalog;
 
 use crate::Args;
 
@@ -14,10 +14,24 @@ pub fn run(args: &[String]) -> Result<(), String> {
         println!("no dictionaries in {}", dicts_dir.display());
         return Ok(());
     }
-    let mut rows: Vec<&meridian_ime_dict::CatalogEntry> = catalog.entries.iter().collect();
-    rows.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.name.cmp(&b.name)));
-    let name_w = rows.iter().map(|e| e.name.chars().count()).max().unwrap_or(4).max(4);
-    let file_w = rows.iter().map(|e| e.file.chars().count()).max().unwrap_or(4).max(4);
+    let mut rows: Vec<&fastime_dict::CatalogEntry> = catalog.entries.iter().collect();
+    rows.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    let name_w = rows
+        .iter()
+        .map(|e| e.name.chars().count())
+        .max()
+        .unwrap_or(4)
+        .max(4);
+    let file_w = rows
+        .iter()
+        .map(|e| e.file.chars().count())
+        .max()
+        .unwrap_or(4)
+        .max(4);
     println!(
         "{:<name_w$}  {:<file_w$}  {:>9}  {:>8}  {:>7}  license",
         "name", "file", "entries", "enabled", "prio"
@@ -33,6 +47,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
             e.license
         );
     }
-    println!("\n{} dictionaries in {}", catalog.entries.len(), dicts_dir.display());
+    println!(
+        "\n{} dictionaries in {}",
+        catalog.entries.len(),
+        dicts_dir.display()
+    );
     Ok(())
 }

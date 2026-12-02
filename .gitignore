@@ -1,2 +1,10 @@
-/target
-/data
+/target/
+*.mdict
+*.log
+.cache/
+.DS_Store
+Thumbs.db
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties

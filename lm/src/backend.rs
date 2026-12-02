@@ -114,7 +114,11 @@ mod tests {
         assert_eq!(b.text_ids, vec![10, 0, 0, 11, 12, 13]);
         assert_eq!(b.text_mask, vec![1, 0, 0, 1, 1, 1]);
         let empty = Batch::new(&[], &[vec![]], 0);
-        assert_eq!((empty.ctx_len, empty.text_len), (1, 1), "no zero-length axis");
+        assert_eq!(
+            (empty.ctx_len, empty.text_len),
+            (1, 1),
+            "no zero-length axis"
+        );
         assert_eq!(empty.ctx_mask, vec![0]);
     }
 

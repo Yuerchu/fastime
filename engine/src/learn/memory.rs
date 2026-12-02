@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use meridian_ime_dict::UserWord;
+use fastime_dict::UserWord;
 
 use super::{Context, Learner, UserNgram};
 
@@ -163,7 +163,9 @@ impl Learner for MemoryLearner {
     }
 
     fn unrecord(&mut self, text: &str) {
-        let Some(c) = self.weights.get_mut(text) else { return };
+        let Some(c) = self.weights.get_mut(text) else {
+            return;
+        };
         *c = c.saturating_sub(1);
         if *c == 0 {
             self.weights.remove(text);
@@ -172,7 +174,10 @@ impl Learner for MemoryLearner {
     }
 
     fn record_choice(&mut self, keys: &str, text: &str) {
-        let c = self.choices.entry((keys.to_string(), text.to_string())).or_default();
+        let c = self
+            .choices
+            .entry((keys.to_string(), text.to_string()))
+            .or_default();
         *c = c.saturating_add(1);
         self.cap_choices();
         self.dirty.choices = true;
@@ -187,7 +192,9 @@ impl Learner for MemoryLearner {
 
     fn unrecord_choice(&mut self, keys: &str, text: &str) {
         let key = (keys.to_string(), text.to_string());
-        let Some(c) = self.choices.get_mut(&key) else { return };
+        let Some(c) = self.choices.get_mut(&key) else {
+            return;
+        };
         *c = c.saturating_sub(1);
         if *c == 0 {
             self.choices.remove(&key);
@@ -212,14 +219,21 @@ impl Learner for MemoryLearner {
     }
 
     fn learn_word(&mut self, text: &str, code: &str) {
-        let w = self.words.entry((text.to_string(), code.to_string())).or_default();
+        let w = self
+            .words
+            .entry((text.to_string(), code.to_string()))
+            .or_default();
         *w = w.saturating_add(1);
         self.generation += 1;
         self.dirty.words = true;
     }
 
     fn forget_word(&mut self, text: &str, code: &str) {
-        if self.words.remove(&(text.to_string(), code.to_string())).is_some() {
+        if self
+            .words
+            .remove(&(text.to_string(), code.to_string()))
+            .is_some()
+        {
             self.generation += 1;
             self.dirty.words = true;
         }

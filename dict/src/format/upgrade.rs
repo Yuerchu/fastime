@@ -73,7 +73,10 @@ pub fn upgrade_in_place(path: &Path, table: &SyllableTable) -> Result<Upgrade, D
         Ok(entries)
     });
     match result {
-        Ok(entries) => Ok(Upgrade::Upgraded { from: version, entries }),
+        Ok(entries) => Ok(Upgrade::Upgraded {
+            from: version,
+            entries,
+        }),
         Err(e) => {
             if staging.is_file() {
                 let _ = std::fs::remove_file(&staging);
@@ -84,7 +87,12 @@ pub fn upgrade_in_place(path: &Path, table: &SyllableTable) -> Result<Upgrade, D
 }
 
 /// Writes `rows` to `staging` in the current format and reads it back.
-fn rebuild(staging: &Path, meta: &super::Metadata, rows: &[Row], table: &SyllableTable) -> Result<u64, DictError> {
+fn rebuild(
+    staging: &Path,
+    meta: &super::Metadata,
+    rows: &[Row],
+    table: &SyllableTable,
+) -> Result<u64, DictError> {
     let mut writer = DictWriter::new();
     for (code, text, freq) in rows {
         writer.add(code, text, *freq);
@@ -161,6 +169,7 @@ mod tests {
     /// misread a field would agree with itself.
     fn source_rows() -> BTreeSet<(String, String, u32)> {
         V1_SOURCE
+            .replace("\r\n", "\n")
             .split("\n...\n")
             .nth(1)
             .unwrap()
@@ -197,12 +206,21 @@ mod tests {
     fn a_version_one_file_is_rebuilt_with_every_entry_and_its_metadata() {
         let dir = tempfile::tempdir().unwrap();
         let path = v1_copy(dir.path());
-        assert!(matches!(DictFile::open(&path), Err(DictError::NeedsUpgrade(1))));
+        assert!(matches!(
+            DictFile::open(&path),
+            Err(DictError::NeedsUpgrade(1))
+        ));
         let (old_meta, old_rows) = legacy::v1::entries(&path).unwrap();
         assert_eq!(old_rows.len(), 18);
 
         let outcome = upgrade_in_place(&path, &SyllableTable::new()).unwrap();
-        assert_eq!(outcome, Upgrade::Upgraded { from: 1, entries: 18 });
+        assert_eq!(
+            outcome,
+            Upgrade::Upgraded {
+                from: 1,
+                entries: 18
+            }
+        );
 
         let d = DictFile::open(&path).unwrap();
         let read: BTreeSet<_> = old_rows.into_iter().collect();
@@ -221,15 +239,26 @@ mod tests {
         assert_eq!(meta.created_unix, old_meta.created_unix);
         assert_eq!(meta.total_frequency, old_meta.total_frequency);
 
-        let conts: Vec<_> = d.lookup_continuations("中国").iter().map(|e| e.text).collect();
-        assert_eq!(conts, vec!["中国人", "中国队", "中国行"], "and it now predicts");
+        let conts: Vec<_> = d
+            .lookup_continuations("中国")
+            .iter()
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(
+            conts,
+            vec!["中国人", "中国队", "中国行"],
+            "and it now predicts"
+        );
         assert_eq!(
             d.lookup_continuations("中国")[2].freq,
             40,
             "a polyphone at its commoner reading"
         );
         let bytes = std::fs::read(&path).unwrap();
-        assert_eq!(u16::from_le_bytes([bytes[16], bytes[17]]), MIN_READER_VERSION);
+        assert_eq!(
+            u16::from_le_bytes([bytes[16], bytes[17]]),
+            MIN_READER_VERSION
+        );
         assert_eq!(
             std::fs::read_dir(dir.path()).unwrap().count(),
             1,
@@ -251,7 +280,10 @@ mod tests {
             }
         );
         assert_eq!(std::fs::read(&path).unwrap(), before);
-        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), modified);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            modified
+        );
     }
 
     #[test]
@@ -278,6 +310,9 @@ mod tests {
         );
         let mut heavier = rows.clone();
         heavier[0].2 += 1;
-        assert!(check_written(&written, &heavier).is_err(), "a frequency changed");
+        assert!(
+            check_written(&written, &heavier).is_err(),
+            "a frequency changed"
+        );
     }
 }

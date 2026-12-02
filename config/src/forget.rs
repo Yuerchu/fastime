@@ -102,8 +102,13 @@ mod tests {
     fn requests_come_back_in_the_order_they_were_made() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = ImeDirs::new(tmp.path());
-        assert!(pending_forgets(&dirs).unwrap().is_empty(), "no directory is no request");
-        let first = ForgetRequest::Word { text: "香港".into() };
+        assert!(
+            pending_forgets(&dirs).unwrap().is_empty(),
+            "no directory is no request"
+        );
+        let first = ForgetRequest::Word {
+            text: "香港".into(),
+        };
         request_forget(&dirs, &first).unwrap();
         request_forget(&dirs, &ForgetRequest::Everything).unwrap();
         let pending = pending_forgets(&dirs).unwrap();
@@ -116,11 +121,19 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = ImeDirs::new(tmp.path());
         std::fs::create_dir_all(dirs.forget()).unwrap();
-        std::fs::write(dirs.forget().join("1-1.json"), r#"{"kind":"word","text":"a","also":1}"#).unwrap();
+        std::fs::write(
+            dirs.forget().join("1-1.json"),
+            r#"{"kind":"word","text":"a","also":1}"#,
+        )
+        .unwrap();
         std::fs::write(dirs.forget().join(".2-1.json.tmp"), "{").unwrap();
         std::fs::write(dirs.forget().join("0-1.json.rejected"), "{").unwrap();
         let pending = pending_forgets(&dirs).unwrap();
-        assert_eq!(pending.len(), 1, "half-written and rejected files are not requests");
+        assert_eq!(
+            pending.len(),
+            1,
+            "half-written and rejected files are not requests"
+        );
         assert!(pending[0].request.is_err(), "an unknown field is refused");
     }
 }

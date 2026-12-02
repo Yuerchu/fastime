@@ -1,7 +1,7 @@
 //! From a data directory to an engine: what both hosts read and how.
 //!
 //! The Windows host process and the Android keyboard are two hosts around one
-//! [`Session`](meridian_ime_session::Session) machinery, and everything they
+//! [`Session`](fastime_session::Session) machinery, and everything they
 //! read from disk — `host.json`, the dictionary catalog, the learning store,
 //! a language model bundle, Meridian's memory hints — is read here, so the two
 //! cannot come to disagree about what a file means or what a failure costs.
@@ -13,18 +13,19 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
-use meridian_ime_config::{
-    ForgetRequest, HostConfig, ImeDirs, MergeKind, Scheme, pending_forgets, pending_merges, reject_merge,
+use fastime_config::{
+    ForgetRequest, HostConfig, ImeDirs, MergeKind, Scheme, pending_forgets, pending_merges,
+    reject_merge,
 };
-use meridian_ime_dict::{Catalog, DictSet};
-use meridian_ime_engine::{Engine, FileLearner, InputScheme, Learner, MemoryLearner, SentenceScorer};
+use fastime_dict::{Catalog, DictSet};
+use fastime_engine::{Engine, FileLearner, InputScheme, Learner, MemoryLearner, SentenceScorer};
 
 /// The loaded language model, shared by every engine a host builds.
 pub type SharedScorer = Arc<dyn SentenceScorer>;
 
 /// `host.json`, or the defaults when it cannot be read.
 pub fn load_config(dirs: &ImeDirs) -> HostConfig {
-    match meridian_ime_config::load(&dirs.root) {
+    match fastime_config::load(&dirs.root) {
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(error = %e, "host.json unreadable; using defaults");
@@ -59,7 +60,7 @@ pub fn open_learner(dirs: &ImeDirs) -> Box<dyn Learner> {
     learner
 }
 
-/// Carries out Meridian's requests to forget (`meridian_ime_config::forget`)
+/// Carries out Meridian's requests to forget (`fastime_config::forget`)
 /// on the tables this process holds, writes them at once, and only then
 /// removes the requests: a crash in between carries a request out twice,
 /// which forgets nothing more. A write that failed keeps them all — without
@@ -90,7 +91,7 @@ pub fn apply_forgets(dirs: &ImeDirs, learner: &mut dyn Learner) -> usize {
             Err(e) => {
                 tracing::warn!(error = %e, path = %p.path.display(), "request to forget does not parse; set aside");
                 let mut rejected = p.path.clone().into_os_string();
-                rejected.push(meridian_ime_config::forget::REJECTED_SUFFIX);
+                rejected.push(fastime_config::forget::REJECTED_SUFFIX);
                 let _ = std::fs::rename(&p.path, rejected);
                 continue;
             }
@@ -121,7 +122,8 @@ pub fn apply_forgets(dirs: &ImeDirs, learner: &mut dyn Learner) -> usize {
 /// doubles counts. Forget can retry after a failed write because erase is.
 /// If flush fails we keep the request for a restart (disk still has the old
 /// tables) but must not absorb again in this process — the next tick would.
-static ABSORBED_MERGES: LazyLock<Mutex<HashSet<std::path::PathBuf>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+static ABSORBED_MERGES: LazyLock<Mutex<HashSet<std::path::PathBuf>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
 
 /// Carries out Meridian's requests to merge another device's tables. Same
 /// persist / flush / unsaved / rejected rules as [`apply_forgets`]. A merge
@@ -194,7 +196,10 @@ pub fn apply_merges(dirs: &ImeDirs, learner: &mut dyn Learner) -> usize {
             tracing::warn!(error = %e, path = %path.display(), "carried out a merge and could not remove it");
             continue;
         }
-        ABSORBED_MERGES.lock().unwrap_or_else(|p| p.into_inner()).remove(path);
+        ABSORBED_MERGES
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(path);
     }
     tracing::info!(requests = done.len(), "merged what was asked");
     done.len()
@@ -223,7 +228,7 @@ pub fn build_engine(
             }
             outdated = failures
                 .iter()
-                .filter(|(_, e)| matches!(e, meridian_ime_dict::DictError::NeedsUpgrade(_)))
+                .filter(|(_, e)| matches!(e, fastime_dict::DictError::NeedsUpgrade(_)))
                 .count();
             (set, names)
         }
@@ -253,14 +258,18 @@ pub fn build_engine(
 /// The preferred model bundle under `<ime>/models`, or none. Every failure is
 /// logged and leaves the host typing with its dictionaries: a missing
 /// runtime, a bundle that does not check out, a model that will not load.
-pub fn load_scorer(dirs: &ImeDirs, platform: meridian_ime_lm::Platform) -> Option<SharedScorer> {
-    let options = meridian_ime_lm::LmOptions {
-        runtime: meridian_ime_lm::find_onnxruntime(),
+pub fn load_scorer(dirs: &ImeDirs, platform: fastime_lm::Platform) -> Option<SharedScorer> {
+    let options = fastime_lm::LmOptions {
+        runtime: fastime_lm::find_onnxruntime(),
         platform,
         threads: 2,
         budget: None,
     };
-    match meridian_ime_lm::open(&dirs.models(), &options, &meridian_ime_dict::SyllableTable::new()) {
+    match fastime_lm::open(
+        &dirs.models(),
+        &options,
+        &fastime_dict::SyllableTable::new(),
+    ) {
         Ok(Some(scorer)) => Some(Arc::new(scorer)),
         Ok(None) => {
             tracing::info!(dir = %dirs.models().display(), "no language model; dictionaries only");
@@ -274,9 +283,9 @@ pub fn load_scorer(dirs: &ImeDirs, platform: meridian_ime_lm::Platform) -> Optio
 }
 
 /// Meridian's memory hints, or none when the file is absent or breaks the
-/// rules `meridian_ime_config::Hints::check` enforces.
+/// rules `fastime_config::Hints::check` enforces.
 pub fn load_hints(dirs: &ImeDirs) -> Vec<String> {
-    match meridian_ime_config::load_hints(dirs) {
+    match fastime_config::load_hints(dirs) {
         Ok(h) => h,
         Err(e) => {
             tracing::warn!(error = %e, "memory hints unreadable; using none");
@@ -370,7 +379,7 @@ fn models_snapshot(dirs: &ImeDirs) -> Vec<(String, Option<SystemTime>, u64)> {
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(dirs.models()) {
         for entry in rd.flatten() {
-            let manifest = entry.path().join(meridian_ime_lm::bundle::MANIFEST_FILE);
+            let manifest = entry.path().join(fastime_lm::bundle::MANIFEST_FILE);
             if let Ok(meta) = std::fs::metadata(&manifest) {
                 out.push((
                     entry.file_name().to_string_lossy().into_owned(),
@@ -386,11 +395,11 @@ fn models_snapshot(dirs: &ImeDirs) -> Vec<(String, Option<SystemTime>, u64)> {
 
 #[cfg(test)]
 mod tests {
-    use meridian_ime_dict::CatalogEntry;
+    use fastime_dict::CatalogEntry;
 
     use super::*;
 
-    /// Written by the version 1 writer; see `meridian-ime-dict`'s upgrade tests.
+    /// Written by the version 1 writer; see `fastime-dict`'s upgrade tests.
     const V1: &[u8] = include_bytes!("../../dict/tests/fixtures/v1.mdict");
 
     #[test]
@@ -416,9 +425,9 @@ mod tests {
         assert!(engine.is_empty());
         assert_eq!(engine.outdated_dictionaries(), 1);
 
-        meridian_ime_dict::upgrade_in_place(
+        fastime_dict::upgrade_in_place(
             &dirs.dicts().join("old.mdict"),
-            &meridian_ime_dict::SyllableTable::new(),
+            &fastime_dict::SyllableTable::new(),
         )
         .unwrap();
         let (engine, _) = build_engine(&dirs, &MemoryLearner::new(), None);
@@ -436,13 +445,26 @@ mod tests {
         learner.record("香港");
         learner.record("你好");
         learner.flush();
-        meridian_ime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
+        fastime_config::request_forget(
+            &dirs,
+            &ForgetRequest::Word {
+                text: "香港".into(),
+            },
+        )
+        .unwrap();
 
         assert_eq!(apply_forgets(&dirs, learner.as_mut()), 1);
         assert_eq!(learner.weight("香港"), 0);
-        assert!(pending_forgets(&dirs).unwrap().is_empty(), "removed once done");
+        assert!(
+            pending_forgets(&dirs).unwrap().is_empty(),
+            "removed once done"
+        );
         let reopened = FileLearner::open(&dirs.learn()).unwrap();
-        assert_eq!(reopened.weight("香港"), 0, "written, not only forgotten in memory");
+        assert_eq!(
+            reopened.weight("香港"),
+            0,
+            "written, not only forgotten in memory"
+        );
         assert_eq!(reopened.weight("你好"), 1);
         assert_eq!(
             apply_forgets(&dirs, learner.as_mut()),
@@ -461,7 +483,7 @@ mod tests {
             learner.record("香港");
             learner.flush();
         }
-        meridian_ime_config::request_forget(&dirs, &ForgetRequest::Everything).unwrap();
+        fastime_config::request_forget(&dirs, &ForgetRequest::Everything).unwrap();
         let learner = open_learner(&dirs);
         assert_eq!(learner.weight("香港"), 0);
         assert!(pending_forgets(&dirs).unwrap().is_empty());
@@ -472,7 +494,7 @@ mod tests {
     fn a_learner_that_does_not_write_leaves_requests_waiting() {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = ImeDirs::new(tmp.path());
-        meridian_ime_config::request_forget(&dirs, &ForgetRequest::Everything).unwrap();
+        fastime_config::request_forget(&dirs, &ForgetRequest::Everything).unwrap();
         assert_eq!(apply_forgets(&dirs, &mut MemoryLearner::new()), 0);
         assert_eq!(pending_forgets(&dirs).unwrap().len(), 1);
     }
@@ -498,18 +520,31 @@ mod tests {
         let mut learner = open_learner(&dirs);
         learner.record("香港");
         learner.flush();
-        meridian_ime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
+        fastime_config::request_forget(
+            &dirs,
+            &ForgetRequest::Word {
+                text: "香港".into(),
+            },
+        )
+        .unwrap();
         // A directory where the table's file goes makes the rename fail.
         let table = dirs.learn().join("user.tsv");
         std::fs::remove_file(&table).unwrap();
         std::fs::create_dir(&table).unwrap();
 
         apply_forgets(&dirs, learner.as_mut());
-        assert_eq!(pending_forgets(&dirs).unwrap().len(), 1, "kept while unwritten");
+        assert_eq!(
+            pending_forgets(&dirs).unwrap().len(),
+            1,
+            "kept while unwritten"
+        );
 
         std::fs::remove_dir(&table).unwrap();
         apply_forgets(&dirs, learner.as_mut());
-        assert!(pending_forgets(&dirs).unwrap().is_empty(), "removed once written");
+        assert!(
+            pending_forgets(&dirs).unwrap().is_empty(),
+            "removed once written"
+        );
         assert_eq!(FileLearner::open(&dirs.learn()).unwrap().weight("香港"), 0);
     }
 
@@ -532,12 +567,15 @@ mod tests {
         learner.record("你好");
         learner.flush();
         let incoming = incoming_tables(tmp.path(), "香港", 2);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
 
         assert_eq!(apply_merges(&dirs, learner.as_mut()), 1);
         assert_eq!(learner.weight("香港"), 3);
         assert_eq!(learner.weight("你好"), 1);
-        assert!(pending_merges(&dirs).unwrap().is_empty(), "removed once done");
+        assert!(
+            pending_merges(&dirs).unwrap().is_empty(),
+            "removed once done"
+        );
         let reopened = FileLearner::open(&dirs.learn()).unwrap();
         assert_eq!(reopened.weight("香港"), 3);
         assert_eq!(reopened.weight("你好"), 1);
@@ -551,7 +589,7 @@ mod tests {
         learner.record("香港");
         learner.flush();
         let incoming = incoming_tables(tmp.path(), "你好", 1);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Replace, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Replace, &incoming).unwrap();
         assert_eq!(apply_merges(&dirs, learner.as_mut()), 1);
         assert_eq!(learner.weight("香港"), 0);
         assert_eq!(learner.weight("你好"), 1);
@@ -570,7 +608,7 @@ mod tests {
             learner.flush();
         }
         let incoming = incoming_tables(tmp.path(), "你好", 1);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
         let learner = open_learner(&dirs);
         assert_eq!(learner.weight("香港"), 1);
         assert_eq!(learner.weight("你好"), 1);
@@ -582,7 +620,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dirs = ImeDirs::new(tmp.path());
         let incoming = incoming_tables(tmp.path(), "香港", 1);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
         assert_eq!(apply_merges(&dirs, &mut MemoryLearner::new()), 0);
         assert_eq!(pending_merges(&dirs).unwrap().len(), 1);
     }
@@ -609,17 +647,24 @@ mod tests {
         learner.record("你好");
         learner.flush();
         let incoming = incoming_tables(tmp.path(), "香港", 1);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
         let table = dirs.learn().join("user.tsv");
         std::fs::remove_file(&table).unwrap();
         std::fs::create_dir(&table).unwrap();
 
         apply_merges(&dirs, learner.as_mut());
-        assert_eq!(pending_merges(&dirs).unwrap().len(), 1, "kept while unwritten");
+        assert_eq!(
+            pending_merges(&dirs).unwrap().len(),
+            1,
+            "kept while unwritten"
+        );
 
         std::fs::remove_dir(&table).unwrap();
         apply_merges(&dirs, learner.as_mut());
-        assert!(pending_merges(&dirs).unwrap().is_empty(), "removed once written");
+        assert!(
+            pending_merges(&dirs).unwrap().is_empty(),
+            "removed once written"
+        );
         assert_eq!(FileLearner::open(&dirs.learn()).unwrap().weight("香港"), 1);
     }
 
@@ -632,9 +677,15 @@ mod tests {
             learner.record("香港");
             learner.flush();
         }
-        meridian_ime_config::request_forget(&dirs, &ForgetRequest::Word { text: "香港".into() }).unwrap();
+        fastime_config::request_forget(
+            &dirs,
+            &ForgetRequest::Word {
+                text: "香港".into(),
+            },
+        )
+        .unwrap();
         let incoming = incoming_tables(tmp.path(), "香港", 2);
-        meridian_ime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
+        fastime_config::request_merge(&dirs, MergeKind::Add, &incoming).unwrap();
         let learner = open_learner(&dirs);
         assert_eq!(
             learner.weight("香港"),

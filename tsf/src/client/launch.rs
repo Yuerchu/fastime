@@ -13,12 +13,16 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
-use windows::Win32::Security::{GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel};
+use windows::Win32::Security::{
+    GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TokenIntegrityLevel,
+};
 
 /// `SECURITY_MANDATORY_MEDIUM_RID` from `winnt.h`.
 const SECURITY_MANDATORY_MEDIUM_RID: u32 = 0x2000;
 use windows::Win32::Security::{GetSidSubAuthority, GetSidSubAuthorityCount};
-use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenProcessToken, ReleaseMutex};
+use windows::Win32::System::Threading::{
+    CreateMutexW, GetCurrentProcess, OpenProcessToken, ReleaseMutex,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows_core::{PCWSTR, w};
@@ -26,7 +30,7 @@ use windows_core::{PCWSTR, w};
 use crate::com::log;
 
 const COOLDOWN: Duration = Duration::from_secs(5);
-const HOST_EXE: &str = meridian_ime_proto::ids::HOST_EXE_NAME;
+const HOST_EXE: &str = fastime_proto::ids::HOST_EXE_NAME;
 
 pub struct Launcher {
     last: Option<Instant>,
@@ -74,7 +78,8 @@ impl Default for Launcher {
 fn launch(exe: &std::path::Path) {
     let wide: Vec<u16> = exe.as_os_str().encode_wide_lossy();
     // SAFETY: NUL-terminated strings that outlive the call.
-    let result = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_HIDE) };
+    let result =
+        unsafe { ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_HIDE) };
     if (result.0 as usize) > 32 {
         log::info(&format!("launched {}", exe.display()));
     } else {
@@ -103,7 +108,7 @@ impl LaunchMutex {
     fn acquire() -> Option<Self> {
         // SAFETY: creating a named mutex; ownership is requested atomically.
         unsafe {
-            let handle = CreateMutexW(None, true, w!("Local\\MeridianIme.Launch")).ok()?;
+            let handle = CreateMutexW(None, true, w!("Local\\FastIme.Launch")).ok()?;
             if GetLastError() == ERROR_ALREADY_EXISTS {
                 let _ = CloseHandle(handle);
                 return None;

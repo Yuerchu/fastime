@@ -1,6 +1,6 @@
 //! Meridian 输入法's language model scorer.
 //!
-//! A [`meridian_ime_engine::SentenceScorer`] that runs a model bundle (see
+//! A [`fastime_engine::SentenceScorer`] that runs a model bundle (see
 //! [`bundle`]) on ONNX Runtime, loaded at run time from whatever copy is at
 //! hand. Everything here fails soft: no bundle, no runtime, a bundle that
 //! does not check out, a model too slow for the machine — each leaves the
@@ -43,7 +43,7 @@ pub struct LmOptions {
 
 /// Environment variable naming the ONNX Runtime library, ahead of every
 /// other place it is looked for.
-pub const RUNTIME_ENV: &str = "MERIDIAN_ORT_LIB";
+pub const RUNTIME_ENV: &str = "FASTIME_ORT_LIB";
 
 #[cfg(windows)]
 const RUNTIME_FILE: &str = "onnxruntime.dll";
@@ -52,7 +52,7 @@ const RUNTIME_FILE: &str = "libonnxruntime.dylib";
 #[cfg(all(unix, not(target_os = "macos")))]
 const RUNTIME_FILE: &str = "libonnxruntime.so";
 
-/// Where the ONNX Runtime library is: `$MERIDIAN_ORT_LIB`, then beside this
+/// Where the ONNX Runtime library is: `$FASTIME_ORT_LIB`, then beside this
 /// executable, then one directory up — the Windows host lives in
 /// `$INSTDIR\ime\` and sherpa-onnx's copy in `$INSTDIR\`. On Android the
 /// library is in the APK and the loader finds it by name.
@@ -86,7 +86,7 @@ pub enum LmError {
 pub fn open(
     models_dir: &std::path::Path,
     options: &LmOptions,
-    table: &meridian_ime_dict::SyllableTable,
+    table: &fastime_dict::SyllableTable,
 ) -> Result<Option<LmScorer>, LmError> {
     let Some(dir) = bundle::choose(models_dir) else {
         return Ok(None);
@@ -99,17 +99,19 @@ pub fn open(
 pub fn open_bundle(
     dir: &std::path::Path,
     options: &LmOptions,
-    table: &meridian_ime_dict::SyllableTable,
+    table: &fastime_dict::SyllableTable,
 ) -> Result<LmScorer, LmError> {
     let bundle = Bundle::open(dir, table)?;
     let runtime = options.runtime.clone().ok_or(LmError::NoRuntime)?;
     let mut vocab = vocab::Vocab::load(&bundle.path(bundle::VOCAB_FILE)).map_err(LmError::Load)?;
     let m = &bundle.manifest;
     vocab.only(&m.schemes);
-    let budget = options.budget.unwrap_or(Duration::from_millis(match options.platform {
-        Platform::Desktop => m.budget_ms.desktop,
-        Platform::Mobile => m.budget_ms.mobile,
-    }));
+    let budget = options
+        .budget
+        .unwrap_or(Duration::from_millis(match options.platform {
+            Platform::Desktop => m.budget_ms.desktop,
+            Platform::Mobile => m.budget_ms.mobile,
+        }));
     let model = bundle.path(bundle::MODEL_FILE);
     let threads = options.threads;
     let scorer = LmScorer::spawn(
@@ -133,11 +135,11 @@ mod tests {
     use crate::backend::{Backend, Batch, RunCtl};
     use crate::bundle::testutil::write_bundle;
     use crate::vocab::testutil::VOCAB_JSON;
-    use meridian_ime_dict::SyllableTable;
-    use meridian_ime_engine::{InputScheme, ScoreRequest, SentenceScorer};
+    use fastime_dict::SyllableTable;
+    use fastime_engine::{InputScheme, ScoreRequest, SentenceScorer};
     use std::path::Path;
 
-    /// The ONNX Runtime to test against: `$MERIDIAN_ORT_LIB`, else the copy
+    /// The ONNX Runtime to test against: `$FASTIME_ORT_LIB`, else the copy
     /// the desktop build stages for sherpa-onnx. Tests that need it say so
     /// and pass when it is absent — CI on Linux has none.
     fn runtime() -> Option<PathBuf> {
@@ -159,11 +161,18 @@ mod tests {
             threads: 1,
             budget: None,
         };
-        assert!(open(models.path(), &opts, &SyllableTable::new()).unwrap().is_none());
+        assert!(
+            open(models.path(), &opts, &SyllableTable::new())
+                .unwrap()
+                .is_none()
+        );
         // A bundle without a runtime to run it is an error the host logs.
         write_bundle(
             &models.path().join("m"),
-            &[(bundle::MODEL_FILE, b"x"), (bundle::VOCAB_FILE, VOCAB_JSON.as_bytes())],
+            &[
+                (bundle::MODEL_FILE, b"x"),
+                (bundle::VOCAB_FILE, VOCAB_JSON.as_bytes()),
+            ],
             |_| {},
         );
         assert!(matches!(
@@ -178,7 +187,8 @@ mod tests {
             eprintln!("skipped: no ONNX Runtime (set {RUNTIME_ENV})");
             return;
         };
-        let mut backend = ort_backend::OrtBackend::load_bytes(&lib, &onnx_fixture::constant_model()).unwrap();
+        let mut backend =
+            ort_backend::OrtBackend::load_bytes(&lib, &onnx_fixture::constant_model()).unwrap();
         let batch = Batch::new(&[5, 2, 6], &[vec![10, 11], vec![12]], 0);
         let logp = backend.run(&batch, &RunCtl::default()).unwrap();
         // The fixture's logp is -id / 100, padding included.
@@ -207,7 +217,9 @@ mod tests {
             threads: 1,
             budget: None,
         };
-        let scorer = open(models.path(), &opts, &SyllableTable::new()).unwrap().unwrap();
+        let scorer = open(models.path(), &opts, &SyllableTable::new())
+            .unwrap()
+            .unwrap();
         let texts = ["你好", "泥"];
         let scores = scorer.score(&ScoreRequest {
             scheme: InputScheme::Pinyin,

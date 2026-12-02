@@ -10,7 +10,7 @@ use std::io::Write;
 
 use windows::Win32::System::Diagnostics::Debug::OutputDebugStringW;
 
-const PREFIX: &str = "[meridian-ime-tsf] ";
+const PREFIX: &str = "[fastime-tsf] ";
 
 pub fn debug(msg: &str) {
     emit("DEBUG", msg, false);
@@ -45,7 +45,11 @@ fn append_to_file(line: &str) {
         return;
     }
     let path = dir.join(format!("tsf-{}.log", std::process::id()));
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(f, "{line}");
     }
 }

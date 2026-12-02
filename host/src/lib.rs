@@ -1,5 +1,5 @@
 //! What both input method hosts share: the Windows host process in this
-//! package's binary, and the Android keyboard (`meridian-ime-android`), which
+//! package's binary, and the Android keyboard (`fastime-android`), which
 //! runs the same session machinery inside the keyboard's own process.
 //!
 //! [`data`] turns a data directory into an engine, a learner, a scorer and

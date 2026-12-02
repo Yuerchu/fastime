@@ -136,7 +136,12 @@ pub(crate) fn defaults_for_kind(kind: DictKind) -> (Vec<String>, Vec<String>) {
         DictKind::Latin => (vec!["en".into()], vec!["pinyin".into(), "english".into()]),
         DictKind::Mixed => (
             vec!["zh-Hans".into(), "en".into()],
-            vec!["pinyin".into(), "zhuyin".into(), "grid".into(), "english".into()],
+            vec![
+                "pinyin".into(),
+                "zhuyin".into(),
+                "grid".into(),
+                "english".into(),
+            ],
         ),
         DictKind::Symbol => (Vec::new(), Vec::new()),
     }
@@ -168,7 +173,7 @@ mod tests {
             codes: 2,
             total_frequency: 300,
             created_unix: 1,
-            generator: "meridian-ime-dict 0.1.0".into(),
+            generator: "fastime-dict 0.1.0".into(),
             format_version: 3,
             importer_version: 2,
             syllable_table_sha256: "ff".into(),

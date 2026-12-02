@@ -93,8 +93,12 @@ impl Catalog {
             path,
             source: Box::new(source),
         })?;
-        let mut catalog = Self { entries: file.entries };
-        catalog.entries.retain(|e| dicts_dir.join(&e.file).is_file());
+        let mut catalog = Self {
+            entries: file.entries,
+        };
+        catalog
+            .entries
+            .retain(|e| dicts_dir.join(&e.file).is_file());
         Ok(catalog)
     }
 
@@ -152,13 +156,21 @@ impl Catalog {
 
     /// One past the highest priority listed, so a new row goes last.
     pub fn next_priority(&self) -> i32 {
-        self.entries.iter().map(|e| e.priority + 1).max().unwrap_or(0)
+        self.entries
+            .iter()
+            .map(|e| e.priority + 1)
+            .max()
+            .unwrap_or(0)
     }
 
     /// The enabled rows in the order they are consulted: priority, then name.
     pub fn enabled(&self) -> Vec<&CatalogEntry> {
         let mut rows: Vec<&CatalogEntry> = self.entries.iter().filter(|e| e.enabled).collect();
-        rows.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.name.cmp(&b.name)));
+        rows.sort_by(|a, b| {
+            a.priority
+                .cmp(&b.priority)
+                .then_with(|| a.name.cmp(&b.name))
+        });
         rows
     }
 
@@ -219,7 +231,8 @@ mod tests {
             kind: w.infer_kind(),
             ..Metadata::default()
         };
-        w.write(&dir.join(file), &meta, &SyllableTable::new()).unwrap();
+        w.write(&dir.join(file), &meta, &SyllableTable::new())
+            .unwrap();
     }
 
     #[test]
@@ -247,7 +260,11 @@ mod tests {
         assert_eq!(c.get("a.mdict").unwrap().entries, 7);
         c.save(&dicts).unwrap();
         assert!(dicts.join(CATALOG_FILE_NAME).is_file());
-        assert_eq!(std::fs::read_dir(&dicts).unwrap().count(), 3, "no temp file left");
+        assert_eq!(
+            std::fs::read_dir(&dicts).unwrap().count(),
+            3,
+            "no temp file left"
+        );
         assert_eq!(Catalog::load(&dicts).unwrap(), c);
 
         assert!(c.set_enabled("b.mdict", false));
@@ -259,7 +276,10 @@ mod tests {
         assert_eq!(Catalog::load(&dicts).unwrap().entries.len(), 1);
 
         std::fs::write(dicts.join(CATALOG_FILE_NAME), "[[dict]]\nfile = 1\n").unwrap();
-        assert!(matches!(Catalog::load(&dicts), Err(CatalogError::Parse { .. })));
+        assert!(matches!(
+            Catalog::load(&dicts),
+            Err(CatalogError::Parse { .. })
+        ));
     }
 
     #[test]
@@ -273,7 +293,11 @@ mod tests {
         c.save(&dicts).unwrap();
         let loaded = Catalog::load(&dicts).unwrap();
         assert_eq!(
-            loaded.entries.iter().map(|e| e.file.as_str()).collect::<Vec<_>>(),
+            loaded
+                .entries
+                .iter()
+                .map(|e| e.file.as_str())
+                .collect::<Vec<_>>(),
             vec!["a.mdict"]
         );
     }

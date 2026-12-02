@@ -4,18 +4,18 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use meridian_ime_config::{HostConfig, ImeDirs};
-use meridian_ime_host::data::{
-    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme, load_config, load_hints,
-    load_scorer, open_learner,
+use fastime_config::{HostConfig, ImeDirs};
+use fastime_host::data::{
+    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme,
+    load_config, load_hints, load_scorer, open_learner,
 };
-use meridian_ime_proto::{ClientKind, ClientMessage, ServerMessage, pipe_name};
-use meridian_ime_session::{Router, RouterConfig};
+use fastime_proto::{ClientKind, ClientMessage, ServerMessage, pipe_name};
+use fastime_session::{Router, RouterConfig};
 
 use crate::ipc::{PipeListener, session_id};
 use crate::ui::UiHandle;
 
-const USAGE: &str = "meridian-ime-host [--data-dir <dir>] [--pipe-name <name>]";
+const USAGE: &str = "fastime-host [--data-dir <dir>] [--pipe-name <name>]";
 /// How often the idle loop wakes to look at the config file and flush.
 const TICK: Duration = Duration::from_secs(1);
 
@@ -55,7 +55,7 @@ pub fn run(args: Vec<String>) -> i32 {
             }
         }
     }
-    let Some(root) = data_dir.or_else(meridian_ime_config::default_ime_dir) else {
+    let Some(root) = data_dir.or_else(fastime_config::default_ime_dir) else {
         eprintln!("no data directory; pass --data-dir");
         return 2;
     };
@@ -65,7 +65,7 @@ pub fn run(args: Vec<String>) -> i32 {
         return 1;
     }
     let config = load_config(&dirs);
-    meridian_ime_host::logging::init(&dirs.log_file(), config.debug_log);
+    fastime_host::logging::init(&dirs.log_file(), config.debug_log);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %dirs.root.display(), "starting");
 
     crate::ui::set_process_dpi_awareness();
@@ -82,7 +82,7 @@ pub fn run(args: Vec<String>) -> i32 {
     tracing::info!(pipe = %pipe, "listening");
 
     let learner = open_learner(&dirs);
-    let mut scorer = load_scorer(&dirs, meridian_ime_lm::Platform::Desktop);
+    let mut scorer = load_scorer(&dirs, fastime_lm::Platform::Desktop);
     let (engine, names) = build_engine(&dirs, learner.as_ref(), scorer.as_ref());
     let mut router = Router::new(engine, learner, router_config(&config));
     router.set_hints(load_hints(&dirs));
@@ -131,7 +131,7 @@ fn spawn_acceptor(mut listener: PipeListener, work_tx: Sender<Work>) {
 fn connection_loop(conn: u64, mut file: std::fs::File, tx: Sender<Work>) {
     tracing::debug!(conn, "connected");
     loop {
-        let msg: Option<ClientMessage> = match meridian_ime_proto::read_message(&mut file) {
+        let msg: Option<ClientMessage> = match fastime_proto::read_message(&mut file) {
             Ok(m) => m,
             Err(e) => {
                 tracing::debug!(conn, error = %e, "read failed");
@@ -151,7 +151,7 @@ fn connection_loop(conn: u64, mut file: std::fs::File, tx: Sender<Work>) {
             break;
         }
         let Ok(reply) = reply_rx.recv() else { break };
-        if let Err(e) = meridian_ime_proto::write_message(&mut file, &reply) {
+        if let Err(e) = fastime_proto::write_message(&mut file, &reply) {
             tracing::debug!(conn, error = %e, "write failed");
             break;
         }
@@ -232,7 +232,7 @@ fn serve(
                     tracing::info!("memory hints reloaded");
                 }
                 Change::Models => {
-                    *scorer = load_scorer(dirs, meridian_ime_lm::Platform::Desktop);
+                    *scorer = load_scorer(dirs, fastime_lm::Platform::Desktop);
                     reload_dictionaries(dirs, router, scorer.as_ref());
                 }
             }
@@ -254,7 +254,7 @@ fn router_config(c: &HostConfig) -> RouterConfig {
     RouterConfig {
         scheme: input_scheme(c.scheme),
         page_size: c.page_size as usize,
-        full_width_punctuation: matches!(c.punctuation, meridian_ime_config::Punctuation::FullWidth),
+        full_width_punctuation: matches!(c.punctuation, fastime_config::Punctuation::FullWidth),
         learning: c.learning,
         prediction: c.prediction,
         private_apps: c.private_apps.clone(),

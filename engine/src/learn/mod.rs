@@ -25,7 +25,7 @@ pub use file::{FileLearner, TABLE_FILES};
 pub use memory::MemoryLearner;
 pub use ngram::UserNgram;
 
-use meridian_ime_dict::UserWord;
+use fastime_dict::UserWord;
 
 /// Sentence-start marker used as the previous word at the beginning of a
 /// commit chain.

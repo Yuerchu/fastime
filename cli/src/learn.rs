@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-use meridian_ime_config::{ImeDirs, MergeKind, request_merge};
-use meridian_ime_engine::{FileLearner, Learner};
+use fastime_config::{ImeDirs, MergeKind, request_merge};
+use fastime_engine::{FileLearner, Learner};
 
 use crate::Args;
 
@@ -54,7 +54,10 @@ fn merge(args: &Args) -> Result<(), String> {
         .map(PathBuf::from)
         .ok_or("pass --add PATH or --replace PATH")?;
     if !path.is_dir() {
-        return Err(format!("{} is not a directory of learned tables", path.display()));
+        return Err(format!(
+            "{} is not a directory of learned tables",
+            path.display()
+        ));
     }
     FileLearner::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let apply = matches!(args.flag("apply"), Some("true" | "1" | "yes"));

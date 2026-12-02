@@ -18,8 +18,11 @@ pub fn init(path: &Path, debug: bool) {
         let _ = std::fs::rename(path, &rotated);
     }
     let level = if debug { "debug" } else { "info" };
-    let filter = EnvFilter::try_from_env("MERIDIAN_IME_LOG").unwrap_or_else(|_| EnvFilter::new(level));
-    let file = std::fs::OpenOptions::new().create(true).append(true).open(path);
+    let filter = EnvFilter::try_from_env("FASTIME_LOG").unwrap_or_else(|_| EnvFilter::new(level));
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path);
     match file {
         Ok(file) => {
             tracing_subscriber::fmt()

@@ -37,12 +37,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_engine::scheme::{PinyinScheme, SchemeParser};
-use meridian_ime_engine::{
-    Engine, InputScheme, MemoryLearner, SpanCache, SpellingHabit, TonePolicy, grid_label, keys_for_habit,
+use fastime_dict::SyllableTable;
+use fastime_engine::scheme::{PinyinScheme, SchemeParser};
+use fastime_engine::{
+    Engine, InputScheme, MemoryLearner, SpanCache, SpellingHabit, TonePolicy, grid_label,
+    keys_for_habit,
 };
-use meridian_ime_lm::{LmOptions, Platform, find_onnxruntime, open_bundle};
+use fastime_lm::{LmOptions, Platform, find_onnxruntime, open_bundle};
 
 use crate::Args;
 use crate::lookup::open_engine;
@@ -87,12 +88,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let policy = tone_policy(args.flag("tones"))?;
     let habit = spelling_habit(args.flag("habit"))?;
     let page_size: usize = match args.flag("page-size") {
-        Some(v) => v.parse().map_err(|_| format!("--page-size {v:?} is not a number"))?,
+        Some(v) => v
+            .parse()
+            .map_err(|_| format!("--page-size {v:?} is not a number"))?,
         None => 5,
     };
     let table = SyllableTable::new();
     let cases = match (args.flag("cases"), args.flag("eval")) {
-        (Some(_), Some(_)) => return Err("--cases and --eval are two ways to say the same thing; pass one".into()),
+        (Some(_), Some(_)) => {
+            return Err("--cases and --eval are two ways to say the same thing; pass one".into());
+        }
         (Some(path), None) => load_cases(path)?,
         (None, Some(path)) => load_eval(path, scheme, policy, habit, &table)?,
         (None, None) => builtin_cases(scheme, habit, &table)?,
@@ -109,17 +114,22 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if let Some(bundle) = args.flag("lm") {
         let budget = match args.flag("budget-ms") {
             Some(v) => Some(Duration::from_millis(
-                v.parse().map_err(|_| format!("--budget-ms {v:?} is not a number"))?,
+                v.parse()
+                    .map_err(|_| format!("--budget-ms {v:?} is not a number"))?,
             )),
             None => None,
         };
         let options = LmOptions {
-            runtime: args.flag("ort").map(PathBuf::from).or_else(find_onnxruntime),
+            runtime: args
+                .flag("ort")
+                .map(PathBuf::from)
+                .or_else(find_onnxruntime),
             platform: Platform::Desktop,
             threads: 2,
             budget,
         };
-        let scorer = Arc::new(open_bundle(Path::new(bundle), &options, &table).map_err(|e| e.to_string())?);
+        let scorer =
+            Arc::new(open_bundle(Path::new(bundle), &options, &table).map_err(|e| e.to_string())?);
         let (engine, _) = open_engine(&data_dir)?;
         let engine = engine.with_scorer(Box::new(scorer.clone()));
         println!();
@@ -197,7 +207,11 @@ impl Summary {
                 self.worst_key
             );
         }
-        println!("mean query {:.2?}, slowest {:.2?}", self.total / n as u32, self.slowest);
+        println!(
+            "mean query {:.2?}, slowest {:.2?}",
+            self.total / n as u32,
+            self.slowest
+        );
     }
 }
 
@@ -296,7 +310,9 @@ pub(crate) fn tone_policy(flag: Option<&str>) -> Result<TonePolicy, String> {
                 .parse()
                 .map(TonePolicy::Random)
                 .map_err(|_| format!("--tones {other:?}: the seed is not a number")),
-            None => Err(format!("--tones {other:?}: expected all, none or random[:seed]")),
+            None => Err(format!(
+                "--tones {other:?}: expected all, none or random[:seed]"
+            )),
         },
     }
 }
@@ -310,7 +326,13 @@ fn pick_cost(rank: usize, page_size: usize) -> usize {
 /// Keystrokes to write `expected` from `keys`: the keys themselves plus the
 /// picks, taking at each step the longest candidate that starts what is left
 /// (the earlier one on a tie). `None` when no candidate starts it.
-fn keystrokes_for(engine: &Engine, scheme: InputScheme, keys: &str, expected: &str, page_size: usize) -> Option<usize> {
+fn keystrokes_for(
+    engine: &Engine,
+    scheme: InputScheme,
+    keys: &str,
+    expected: &str,
+    page_size: usize,
+) -> Option<usize> {
     let learner = MemoryLearner::new();
     let mut remaining_keys: String = keys.to_string();
     let mut remaining_text = expected;
@@ -325,7 +347,9 @@ fn keystrokes_for(engine: &Engine, scheme: InputScheme, keys: &str, expected: &s
             .candidates
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.consumed > 0 && !c.text.is_empty() && remaining_text.starts_with(&c.text))
+            .filter(|(_, c)| {
+                c.consumed > 0 && !c.text.is_empty() && remaining_text.starts_with(&c.text)
+            })
             .max_by(|(ra, a), (rb, b)| a.text.len().cmp(&b.text.len()).then(rb.cmp(ra)))?;
         cost += pick_cost(rank, page_size);
         remaining_text = &remaining_text[cand.text.len()..];
@@ -336,7 +360,11 @@ fn keystrokes_for(engine: &Engine, scheme: InputScheme, keys: &str, expected: &s
 
 /// Lookups the cache could not answer as the keys are typed one by one, and
 /// the slowest of those keystrokes: (sum, max for one key, keys, slowest).
-fn misses_while_typing(engine: &Engine, scheme: InputScheme, keys: &str) -> (u64, u64, u64, Duration) {
+fn misses_while_typing(
+    engine: &Engine,
+    scheme: InputScheme,
+    keys: &str,
+) -> (u64, u64, u64, Duration) {
     let learner = MemoryLearner::new();
     let mut cache = SpanCache::new();
     let chars: Vec<char> = keys.chars().collect();
@@ -374,10 +402,13 @@ fn builtin_cases(
             }
             let seg = pinyin.segment(keys);
             if seg.edges.iter().any(|e| !e.complete) {
-                return Err(format!("built-in case {keys:?} does not read as whole syllables"));
+                return Err(format!(
+                    "built-in case {keys:?} does not read as whole syllables"
+                ));
             }
             let syllables: Vec<&str> = seg.edges.iter().map(|e| e.text.as_str()).collect();
-            let converted = keys_for_habit(scheme, &syllables.join(" "), TonePolicy::None, habit, table)?;
+            let converted =
+                keys_for_habit(scheme, &syllables.join(" "), TonePolicy::None, habit, table)?;
             Ok((converted, expected.to_string()))
         })
         .collect()
@@ -429,7 +460,8 @@ fn load_eval(
         let (Some(expected), Some(toned)) = (fields.get(text_col), fields.get(toned_col)) else {
             return Err(format!("{path}:{no}: fewer columns than the header"));
         };
-        let keys = keys_for_habit(scheme, toned, policy, habit, table).map_err(|e| format!("{path}:{no}: {e}"))?;
+        let keys = keys_for_habit(scheme, toned, policy, habit, table)
+            .map_err(|e| format!("{path}:{no}: {e}"))?;
         cases.push((keys, expected.trim().to_string()));
     }
     Ok(cases)
@@ -451,7 +483,10 @@ mod tests {
     fn tone_flags() {
         assert_eq!(tone_policy(None).unwrap(), TonePolicy::All);
         assert_eq!(tone_policy(Some("none")).unwrap(), TonePolicy::None);
-        assert_eq!(tone_policy(Some("random:9")).unwrap(), TonePolicy::Random(9));
+        assert_eq!(
+            tone_policy(Some("random:9")).unwrap(),
+            TonePolicy::Random(9)
+        );
         assert!(tone_policy(Some("some")).is_err());
     }
 

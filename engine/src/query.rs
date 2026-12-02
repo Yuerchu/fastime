@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use meridian_ime_dict::{DictSet, LookupLimits, SyllableTable};
-use meridian_ime_proto::PreeditSegment;
+use fastime_dict::{DictSet, LookupLimits, SyllableTable};
+use fastime_proto::PreeditSegment;
 
 use crate::lattice::SpanCache;
 use crate::learn::Learner;
@@ -21,7 +21,7 @@ pub enum CandidateSource {
     Sentence,
 }
 
-impl From<CandidateSource> for meridian_ime_proto::CandidateSource {
+impl From<CandidateSource> for fastime_proto::CandidateSource {
     fn from(s: CandidateSource) -> Self {
         match s {
             CandidateSource::Dict => Self::Dict,
@@ -50,7 +50,11 @@ pub struct Candidate {
 impl Candidate {
     /// Canonical spaced code of the whole candidate.
     pub fn code(&self) -> String {
-        self.words.iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>().join(" ")
+        self.words
+            .iter()
+            .map(|(_, c)| c.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
 
@@ -150,7 +154,13 @@ impl Engine {
 
     /// Ranks candidates for `keys` under `scheme`. `learner` is read for
     /// personal weights and transitions; `cache` is the session's span cache.
-    pub fn query(&self, keys: &str, scheme: InputScheme, learner: &dyn Learner, cache: &mut SpanCache) -> Query {
+    pub fn query(
+        &self,
+        keys: &str,
+        scheme: InputScheme,
+        learner: &dyn Learner,
+        cache: &mut SpanCache,
+    ) -> Query {
         self.query_with(keys, scheme, learner, cache, &QueryContext::EMPTY)
     }
 

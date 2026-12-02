@@ -23,7 +23,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use meridian_ime_engine::{ScoreRequest, SentenceScorer};
+use fastime_engine::{ScoreRequest, SentenceScorer};
 
 use crate::backend::{Backend, Batch, RunCtl};
 use crate::bundle::Limits;
@@ -101,7 +101,13 @@ impl LmScorer {
     /// Starts the worker thread. `make` builds the backend *on* that thread,
     /// so a backend that may not move between threads never has to. Returns
     /// once it is built, or with its error.
-    pub fn spawn<B, F>(make: F, vocab: Vocab, limits: Limits, scale: f64, budget: Duration) -> Result<LmScorer, String>
+    pub fn spawn<B, F>(
+        make: F,
+        vocab: Vocab,
+        limits: Limits,
+        scale: f64,
+        budget: Duration,
+    ) -> Result<LmScorer, String>
     where
         B: Backend + 'static,
         F: FnOnce() -> Result<B, String> + Send + 'static,
@@ -165,7 +171,13 @@ impl LmScorer {
             ctl: ctl.clone(),
             reply,
         };
-        if self.jobs.lock().unwrap_or_else(|p| p.into_inner()).send(job).is_err() {
+        if self
+            .jobs
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .send(job)
+            .is_err()
+        {
             tracing::warn!("the model thread is gone");
             return None;
         }
@@ -223,7 +235,12 @@ impl SentenceScorer for LmScorer {
             return Vec::new();
         }
         let now = Instant::now();
-        if self.breaker.lock().unwrap_or_else(|p| p.into_inner()).is_open(now) {
+        if self
+            .breaker
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_open(now)
+        {
             self.bump(|s| s.missed += 1);
             return Vec::new();
         }
@@ -235,7 +252,9 @@ impl SentenceScorer for LmScorer {
                 .map(|t| cache.get(&(key, t.to_string())).copied())
                 .collect()
         };
-        let missing: Vec<usize> = (0..req.texts.len()).filter(|&i| known[i].is_none()).collect();
+        let missing: Vec<usize> = (0..req.texts.len())
+            .filter(|&i| known[i].is_none())
+            .collect();
         if missing.is_empty() {
             self.bump(|s| s.cached += 1);
             return known.into_iter().map(|s| s.unwrap_or_default()).collect();
@@ -273,7 +292,7 @@ impl SentenceScorer for LmScorer {
 mod tests {
     use super::*;
     use crate::vocab::testutil::VOCAB_JSON;
-    use meridian_ime_engine::InputScheme;
+    use fastime_engine::InputScheme;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     fn limits() -> Limits {
@@ -311,7 +330,11 @@ mod tests {
             if self.wrong_shape {
                 return Ok(vec![0.0]);
             }
-            Ok(batch.text_ids.iter().map(|&id| -((id + 1) as f32) / 100.0).collect())
+            Ok(batch
+                .text_ids
+                .iter()
+                .map(|&id| -((id + 1) as f32) / 100.0)
+                .collect())
         }
     }
 
@@ -340,7 +363,11 @@ mod tests {
             budget,
         )
         .unwrap();
-        Rig { scorer, runs, stopped }
+        Rig {
+            scorer,
+            runs,
+            stopped,
+        }
     }
 
     fn ask<'a>(texts: &'a [&'a str], left: &'a str) -> ScoreRequest<'a> {
@@ -365,7 +392,11 @@ mod tests {
             ..ask(&texts, "")
         };
         assert!(r.scorer.score(&zhuyin).is_empty());
-        assert_eq!(r.runs.load(Ordering::SeqCst), 0, "the model was not even asked");
+        assert_eq!(
+            r.runs.load(Ordering::SeqCst),
+            0,
+            "the model was not even asked"
+        );
         assert!(
             !r.scorer.score(&ask(&texts, "")).is_empty(),
             "pinyin, which it knows, still is"
@@ -417,7 +448,10 @@ mod tests {
         while !r.stopped.load(Ordering::SeqCst) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(r.stopped.load(Ordering::SeqCst), "the run in flight was told to stop");
+        assert!(
+            r.stopped.load(Ordering::SeqCst),
+            "the run in flight was told to stop"
+        );
         assert_eq!(r.scorer.stats().missed, 1);
     }
 
@@ -425,7 +459,11 @@ mod tests {
     fn the_breaker_opens_after_repeated_misses() {
         let r = rig(Duration::from_millis(200), Duration::from_millis(5), false);
         for i in 0..BREAKER_MISSES {
-            assert!(r.scorer.score(&ask(&["你好"], &"我".repeat(i as usize + 1))).is_empty());
+            assert!(
+                r.scorer
+                    .score(&ask(&["你好"], &"我".repeat(i as usize + 1)))
+                    .is_empty()
+            );
         }
         // A job the worker had already picked up when it was cancelled may
         // still count its run; let that settle before reading.
@@ -434,7 +472,10 @@ mod tests {
         assert!(r.scorer.score(&ask(&["你好"], "说说说说说说")).is_empty());
         // Give a run that was wrongly sent time to reach the worker.
         std::thread::sleep(Duration::from_millis(50));
-        assert!(r.runs.load(Ordering::SeqCst) <= runs, "an open breaker sends nothing");
+        assert!(
+            r.runs.load(Ordering::SeqCst) <= runs,
+            "an open breaker sends nothing"
+        );
         assert_eq!(r.scorer.stats().missed, u64::from(BREAKER_MISSES) + 1);
     }
 

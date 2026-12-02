@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use meridian_ime_engine::{InputScheme, ScoreRequest};
+use fastime_engine::{InputScheme, ScoreRequest};
 use serde::Deserialize;
 
 use crate::bundle::Limits;
@@ -58,7 +58,8 @@ fn single_char(s: &str) -> Result<char, String> {
 
 impl Vocab {
     pub fn load(path: &Path) -> Result<Vocab, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         Vocab::parse(&text)
     }
 
@@ -118,7 +119,8 @@ impl Vocab {
     /// the rest: a vocabulary may carry a table the bundle does not claim to
     /// have been trained on, and the manifest is the claim.
     pub fn only(&mut self, schemes: &[String]) {
-        self.keys.retain(|name, _| schemes.iter().any(|s| s == name));
+        self.keys
+            .retain(|name, _| schemes.iter().any(|s| s == name));
     }
 
     fn char_id(&self, c: char) -> i64 {
@@ -127,7 +129,9 @@ impl Vocab {
 
     /// The context ids for a request.
     pub fn encode_context(&self, req: &ScoreRequest<'_>, limits: &Limits) -> Vec<i64> {
-        let mut out = Vec::with_capacity(limits.max_hints + limits.max_left + limits.max_right + limits.max_keys + 8);
+        let mut out = Vec::with_capacity(
+            limits.max_hints + limits.max_left + limits.max_right + limits.max_keys + 8,
+        );
         out.push(self.hint);
         let mut hint_ids = Vec::new();
         for (i, h) in req.hints.iter().enumerate() {
@@ -147,7 +151,12 @@ impl Vocab {
         out.push(self.sep);
 
         out.push(self.right);
-        out.extend(req.right.chars().take(limits.max_right).map(|c| self.char_id(c)));
+        out.extend(
+            req.right
+                .chars()
+                .take(limits.max_right)
+                .map(|c| self.char_id(c)),
+        );
         out.push(self.sep);
 
         out.push(self.keys_marker);
@@ -164,7 +173,10 @@ impl Vocab {
 
     /// The ids of one candidate, cut to `max_text`.
     pub fn encode_text(&self, text: &str, limits: &Limits) -> Vec<i64> {
-        text.chars().take(limits.max_text).map(|c| self.char_id(c)).collect()
+        text.chars()
+            .take(limits.max_text)
+            .map(|c| self.char_id(c))
+            .collect()
     }
 }
 
@@ -226,11 +238,15 @@ mod tests {
     fn each_section_is_cut_from_its_far_side() {
         let v = Vocab::parse(VOCAB_JSON).unwrap();
         let hints = vec!["你好".to_string(), "我".to_string()];
-        let ids = v.encode_context(&req(InputScheme::Pinyin, "ni", "我说你", "。好", &hints), &limits());
+        let ids = v.encode_context(
+            &req(InputScheme::Pinyin, "ni", "我说你", "。好", &hints),
+            &limits(),
+        );
         assert_eq!(
             ids,
             vec![
-                5, 10, 11, 2, 2, // hints: 你 好 <sep>(between) — cut to 3 — then the section's <sep>
+                5, 10, 11, 2,
+                2, // hints: 你 好 <sep>(between) — cut to 3 — then the section's <sep>
                 6, 14, 10, 2, // left: the nearest two, 说你
                 7, 15, 2, // right: the nearest one, 。
                 8, 100, 101, // keys
@@ -242,13 +258,20 @@ mod tests {
     fn unknowns_and_grid_keys() {
         let v = Vocab::parse(VOCAB_JSON).unwrap();
         assert!(v.knows(InputScheme::Grid) && !v.knows(InputScheme::Zhuyin));
-        let ids = v.encode_context(&req(InputScheme::Grid, "ny\u{E001}", "猫", "", &[]), &limits());
+        let ids = v.encode_context(
+            &req(InputScheme::Grid, "ny\u{E001}", "猫", "", &[]),
+            &limits(),
+        );
         assert_eq!(&ids[..4], &[5, 2, 6, 1], "an unknown character is <unk>");
         assert_eq!(&ids[ids.len() - 3..], &[200, 201, 202]);
         // A scheme the model has no keys for reads its keys as <unk>.
         let ids = v.encode_context(&req(InputScheme::Zhuyin, "su", "", "", &[]), &limits());
         assert_eq!(&ids[ids.len() - 2..], &[1, 1]);
-        assert_eq!(v.encode_text("你好泥", &limits()), vec![10, 11], "cut to max_text");
+        assert_eq!(
+            v.encode_text("你好泥", &limits()),
+            vec![10, 11],
+            "cut to max_text"
+        );
     }
 
     #[test]

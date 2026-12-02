@@ -16,7 +16,7 @@
 //! - [`Engine::predict`]: what may follow a commit, with no keys at all.
 //!
 //! Nothing here knows about keys as *events* (paging, selection, punctuation):
-//! that is `meridian-ime-session`. Nothing here touches a file except the
+//! that is `fastime-session`. Nothing here touches a file except the
 //! learning layer's own store and the dictionaries it is handed.
 
 pub mod english;
@@ -34,8 +34,8 @@ pub use predict::{Prediction, PredictionSource};
 pub use query::{Candidate, CandidateSource, Engine, Query, QueryContext};
 pub use scheme::grid::SpellingHabit;
 pub use scheme::grid::{
-    GRID_FIRST_TONE, GRID_TOKENS, GridRole, GridToken, grid_keys, grid_label, grid_table_sha256, grid_token,
-    grid_token_by_name,
+    GRID_FIRST_TONE, GRID_TOKENS, GridRole, GridToken, grid_keys, grid_label, grid_table_sha256,
+    grid_token, grid_token_by_name,
 };
 pub use scheme::keys::{TonePolicy, keys_for, keys_for_habit};
 pub use scheme::{InputScheme, Segmentation, SyllableDag, SyllableEdge};

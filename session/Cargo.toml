@@ -1,16 +1,16 @@
 [package]
-name = "meridian-ime-session"
+name = "fastime-session"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-or-later"
+license = "GPL-3.0-only"
 authors = ["于小丘 Yuerchu <admin@yuxiaoqiu.cn>"]
-description = "Meridian 输入法的按键状态机与多会话分派"
+description = "FastIME 的按键状态机与多会话分派"
 
 [dependencies]
-meridian-ime-dict = { path = "../dict" }
-meridian-ime-engine = { path = "../engine" }
-meridian-ime-proto = { path = "../proto" }
-meridian-ime-config = { path = "../config" }
+fastime-dict = { path = "../dict" }
+fastime-engine = { path = "../engine" }
+fastime-proto = { path = "../proto" }
+fastime-config = { path = "../config" }
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
 

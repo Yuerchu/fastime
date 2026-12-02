@@ -4,14 +4,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use meridian_ime_config::{APP_IDENTIFIER, HostConfig, ImeDirs, Punctuation};
-use meridian_ime_engine::{Engine, InputScheme, Learner};
-use meridian_ime_host::data::{
-    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme, load_config, load_hints,
-    load_scorer, open_learner,
+use fastime_config::{APP_IDENTIFIER, HostConfig, ImeDirs, Punctuation};
+use fastime_engine::{Engine, InputScheme, Learner};
+use fastime_host::data::{
+    Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme,
+    load_config, load_hints, load_scorer, open_learner,
 };
-use meridian_ime_proto::{Frame, KeyEvent, Mode};
-use meridian_ime_session::{DictionaryNotice, FLUSH_INTERVAL, KeyOutcome, Session, SessionConfig};
+use fastime_proto::{Frame, KeyEvent, Mode};
+use fastime_session::{DictionaryNotice, FLUSH_INTERVAL, KeyOutcome, Session, SessionConfig};
 
 /// Touch-keyboard tactile and layout preferences read from `host.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -79,7 +79,7 @@ impl ImeHost {
         dirs.ensure()?;
         let config = load_config(&dirs);
         let learner = open_learner(&dirs);
-        let scorer = load_scorer(&dirs, meridian_ime_lm::Platform::Mobile);
+        let scorer = load_scorer(&dirs, fastime_lm::Platform::Mobile);
         let (engine, _) = build_engine(&dirs, learner.as_ref(), scorer.as_ref());
         let hints = Arc::from(load_hints(&dirs));
         let user_words_generation = learner.user_words_generation();
@@ -110,7 +110,9 @@ impl ImeHost {
     /// than [`TOUCH_PAGE_SIZE`].
     fn session_config(&self) -> SessionConfig {
         SessionConfig {
-            scheme: self.scheme_override.unwrap_or(input_scheme(self.config.scheme)),
+            scheme: self
+                .scheme_override
+                .unwrap_or(input_scheme(self.config.scheme)),
             page_size: TOUCH_PAGE_SIZE,
             full_width_punctuation: matches!(self.config.punctuation, Punctuation::FullWidth),
             learning: self.config.learning,
@@ -184,14 +186,18 @@ impl ImeHost {
     }
 
     pub fn handle_key(&mut self, event: KeyEvent) -> KeyOutcome {
-        let out = self.session.handle_key(&self.engine, self.learner.as_mut(), event);
+        let out = self
+            .session
+            .handle_key(&self.engine, self.learner.as_mut(), event);
         self.refresh_user_words();
         out
     }
 
     /// A candidate on the current page was tapped.
     pub fn choose(&mut self, index_on_page: usize) -> KeyOutcome {
-        let out = self.session.choose(&self.engine, self.learner.as_mut(), index_on_page);
+        let out = self
+            .session
+            .choose(&self.engine, self.learner.as_mut(), index_on_page);
         self.refresh_user_words();
         out
     }
@@ -199,7 +205,9 @@ impl ImeHost {
     /// Text from a long-press menu or the number layer, inserted as given
     /// after the highlighted candidate; see `Session::insert`.
     pub fn insert(&mut self, text: &str) -> KeyOutcome {
-        let out = self.session.insert(&self.engine, self.learner.as_mut(), text);
+        let out = self
+            .session
+            .insert(&self.engine, self.learner.as_mut(), text);
         self.refresh_user_words();
         out
     }
@@ -249,7 +257,7 @@ impl ImeHost {
                 }
                 Change::Dictionaries => self.rebuild_engine(),
                 Change::Models => {
-                    self.scorer = load_scorer(&self.dirs, meridian_ime_lm::Platform::Mobile);
+                    self.scorer = load_scorer(&self.dirs, fastime_lm::Platform::Mobile);
                     self.rebuild_engine();
                 }
                 Change::Context => {
@@ -311,8 +319,8 @@ impl Drop for ImeHost {
 mod tests {
     use std::path::Path;
 
-    use meridian_ime_dict::{Catalog, CatalogEntry, DictWriter, Metadata, SyllableTable};
-    use meridian_ime_session::keys::printable;
+    use fastime_dict::{Catalog, CatalogEntry, DictWriter, Metadata, SyllableTable};
+    use fastime_session::keys::printable;
 
     use super::*;
 
@@ -330,8 +338,12 @@ mod tests {
             ..Metadata::default()
         };
         std::fs::create_dir_all(dirs.dicts()).unwrap();
-        w.write(&dirs.dicts().join("test.mdict"), &meta, &SyllableTable::new())
-            .unwrap();
+        w.write(
+            &dirs.dicts().join("test.mdict"),
+            &meta,
+            &SyllableTable::new(),
+        )
+        .unwrap();
         let catalog = Catalog {
             entries: vec![CatalogEntry {
                 file: "test.mdict".into(),
@@ -378,11 +390,11 @@ mod tests {
     fn a_private_app_is_private_even_in_an_ordinary_field() {
         let tmp = tempfile::tempdir().unwrap();
         let mut host = open(tmp.path());
-        let config = meridian_ime_config::HostConfig {
+        let config = fastime_config::HostConfig {
             private_apps: vec!["com.example.bank".into()],
             ..Default::default()
         };
-        meridian_ime_config::save(tmp.path(), &config).unwrap();
+        fastime_config::save(tmp.path(), &config).unwrap();
         host.refresh(Instant::now());
         host.start_input(Some("com.example.bank"), false);
         assert!(host.is_private());
@@ -401,9 +413,11 @@ mod tests {
         typed(&mut host, "nihao");
         host.handle_key(printable(' '));
         assert_eq!(host.learner.weight("你好"), 1);
-        meridian_ime_config::request_forget(
+        fastime_config::request_forget(
             &ImeDirs::new(tmp.path()),
-            &meridian_ime_config::ForgetRequest::Word { text: "你好".into() },
+            &fastime_config::ForgetRequest::Word {
+                text: "你好".into(),
+            },
         )
         .unwrap();
         assert!(host.refresh(Instant::now()));
@@ -415,7 +429,9 @@ mod tests {
     #[test]
     fn the_touch_keyboard_is_given_the_whole_list_not_a_page() {
         let tmp = tempfile::tempdir().unwrap();
-        let chars = ["你", "呢", "尼", "泥", "妮", "拟", "逆", "倪", "腻", "匿", "溺", "霓"];
+        let chars = [
+            "你", "呢", "尼", "泥", "妮", "拟", "逆", "倪", "腻", "匿", "溺", "霓",
+        ];
         let rows: Vec<(&str, &str, u32)> = chars
             .iter()
             .enumerate()
@@ -431,10 +447,10 @@ mod tests {
 
     fn write_hints(dir: &Path, hints: &[&str]) {
         let dirs = ImeDirs::new(dir);
-        meridian_ime_config::save_hints(
+        fastime_config::save_hints(
             &dirs,
-            &meridian_ime_config::Hints {
-                version: meridian_ime_config::HINTS_VERSION,
+            &fastime_config::Hints {
+                version: fastime_config::HINTS_VERSION,
                 written_at: 0,
                 hints: hints.iter().map(|h| h.to_string()).collect(),
             },
@@ -460,7 +476,10 @@ mod tests {
         let mut host = open(tmp.path());
         host.start_input(Some("org.example.bank"), true);
         typed(&mut host, "nihao");
-        assert_eq!(host.handle_key(printable(' ')).commit.as_deref(), Some("你好"));
+        assert_eq!(
+            host.handle_key(printable(' ')).commit.as_deref(),
+            Some("你好")
+        );
         assert_eq!(host.learner.weight("你好"), 0);
     }
 
@@ -472,7 +491,7 @@ mod tests {
             private_apps: vec!["org.keepassdx.keepassdx".into()],
             ..HostConfig::default()
         };
-        meridian_ime_config::save(tmp.path(), &cfg).unwrap();
+        fastime_config::save(tmp.path(), &cfg).unwrap();
         write_dictionary(&dirs, ROWS);
         let mut host = ImeHost::open(tmp.path()).unwrap();
         host.start_input(Some("org.KeePassDX.keepassdx"), false);
@@ -504,7 +523,7 @@ mod tests {
             context_apps: vec!["org.example.chat".into()],
             ..HostConfig::default()
         };
-        meridian_ime_config::save(tmp.path(), &cfg).unwrap();
+        fastime_config::save(tmp.path(), &cfg).unwrap();
         host.start_input(Some("org.example.chat"), false);
         bump_mtime(&ImeDirs::new(tmp.path()).config_file());
         assert!(host.refresh(Instant::now()));
@@ -518,12 +537,20 @@ mod tests {
         host.start_input(None, false);
         assert_eq!(host.scheme(), InputScheme::Pinyin);
         host.set_scheme(Some(InputScheme::Grid));
-        let out = typed(&mut host, &meridian_ime_engine::grid_keys("z w ng"));
-        let texts: Vec<&str> = out.frame.candidates.iter().map(|c| c.text.as_str()).collect();
+        let out = typed(&mut host, &fastime_engine::grid_keys("z w ng"));
+        let texts: Vec<&str> = out
+            .frame
+            .candidates
+            .iter()
+            .map(|c| c.text.as_str())
+            .collect();
         assert!(texts.contains(&"中") && texts.contains(&"总"), "{texts:?}");
         // Space is 平声 on a complete syllable; a second space commits.
         assert!(host.handle_key(printable(' ')).commit.is_none());
-        assert_eq!(host.handle_key(printable(' ')).commit.as_deref(), Some("中"));
+        assert_eq!(
+            host.handle_key(printable(' ')).commit.as_deref(),
+            Some("中")
+        );
         host.set_scheme(None);
         assert_eq!(host.scheme(), InputScheme::Pinyin);
     }
@@ -566,7 +593,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut host = ImeHost::open(tmp.path()).unwrap();
         host.start_input(None, false);
-        assert!(typed(&mut host, "ni").frame.notice.is_some(), "no dictionary yet");
+        assert!(
+            typed(&mut host, "ni").frame.notice.is_some(),
+            "no dictionary yet"
+        );
         host.reset();
         write_dictionary(&ImeDirs::new(tmp.path()), ROWS);
         assert!(host.refresh(Instant::now()));
@@ -590,7 +620,7 @@ mod tests {
 
     /// The JSON the keyboard decodes, pinned in a file the Kotlin tests
     /// decode too (`EngineBridgeContractTest`): a field renamed on either side
-    /// turns one of the two red. `MERIDIAN_UPDATE_FIXTURES=1` rewrites it.
+    /// turns one of the two red. `FASTIME_UPDATE_FIXTURES=1` rewrites it.
     #[test]
     fn the_outcome_json_is_the_fixture_the_keyboard_is_tested_against() {
         let tmp = tempfile::tempdir().unwrap();
@@ -614,7 +644,11 @@ mod tests {
         assert!(host.dismiss().is_empty());
         typed(&mut host, "ni");
         host.handle_key(printable(' '));
-        assert_eq!(host.choose(0).commit.as_deref(), Some("好"), "a tap takes one");
+        assert_eq!(
+            host.choose(0).commit.as_deref(),
+            Some("好"),
+            "a tap takes one"
+        );
     }
 
     /// mtime has a coarse resolution on some filesystems; move it forward

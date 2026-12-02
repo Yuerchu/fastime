@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 
-use meridian_ime_proto::{Frame, PreeditKind, Rect};
+use fastime_proto::{Frame, PreeditKind, Rect};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -100,7 +100,12 @@ thread_local! {
 }
 
 /// The window thread's body.
-pub fn run(rx: Receiver<UiCommand>, thread_id: Arc<AtomicU32>, quit_requested: Arc<AtomicBool>, ready: Sender<()>) {
+pub fn run(
+    rx: Receiver<UiCommand>,
+    thread_id: Arc<AtomicU32>,
+    quit_requested: Arc<AtomicBool>,
+    ready: Sender<()>,
+) {
     // SAFETY: plain thread id query; the message queue exists after PeekMessage.
     unsafe {
         thread_id.store(GetCurrentThreadId(), Ordering::Relaxed);
@@ -165,7 +170,8 @@ impl Window {
                 ..Default::default()
             };
             let _ = RegisterClassExW(&wc);
-            let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()?;
+            let d2d: ID2D1Factory =
+                D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()?;
             let dwrite: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
             let text_format = dwrite
                 .CreateTextFormat(
@@ -309,7 +315,10 @@ impl Window {
         let props = D2D1_RENDER_TARGET_PROPERTIES::default();
         let hwnd_props = D2D1_HWND_RENDER_TARGET_PROPERTIES {
             hwnd: self.hwnd,
-            pixelSize: D2D_SIZE_U { width: w, height: h },
+            pixelSize: D2D_SIZE_U {
+                width: w,
+                height: h,
+            },
             presentOptions: D2D1_PRESENT_OPTIONS_NONE,
         };
         // SAFETY: factory and window are ours.
@@ -363,7 +372,11 @@ impl Window {
             return Some(PREDICTION_FOOTER.to_string());
         }
         if self.frame.page_count > 1 {
-            return Some(format!("‹ {}/{} ›", self.frame.page + 1, self.frame.page_count));
+            return Some(format!(
+                "‹ {}/{} ›",
+                self.frame.page + 1,
+                self.frame.page_count
+            ));
         }
         None
     }
@@ -382,7 +395,8 @@ impl Window {
         for (i, c) in self.frame.candidates.iter().enumerate() {
             let label_w = self.label_column(i);
             let text_w = self.measure(&c.text);
-            let row_w = HILITE_PADDING_X + MARK_WIDTH + MARK_GAP + label_w + text_w + HILITE_PADDING_X;
+            let row_w =
+                HILITE_PADDING_X + MARK_WIDTH + MARK_GAP + label_w + text_w + HILITE_PADDING_X;
             content_w = content_w.max(row_w);
             if i > 0 {
                 h += CANDIDATE_SPACING;
@@ -400,7 +414,9 @@ impl Window {
 
     fn paint(&mut self) {
         self.ensure_render_target();
-        let Some(rt) = self.render_target.clone() else { return };
+        let Some(rt) = self.render_target.clone() else {
+            return;
+        };
         // SAFETY: Direct2D drawing between BeginDraw/EndDraw on our target.
         unsafe {
             rt.BeginDraw();
@@ -558,7 +574,12 @@ impl Window {
     }
 }
 
-unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     match msg {
         WM_PAINT => {
             with_window(|w| w.paint());

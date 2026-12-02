@@ -10,9 +10,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use meridian_ime_engine::{Engine, InputScheme, Learner};
-use meridian_ime_proto::{
-    ClientKind, ClientMessage, ErrorCode, Frame, InputSettings, PROTOCOL_VERSION, Profile, Rect, Scheme, ServerMessage,
+use fastime_engine::{Engine, InputScheme, Learner};
+use fastime_proto::{
+    ClientKind, ClientMessage, ErrorCode, Frame, InputSettings, PROTOCOL_VERSION, Profile, Rect,
+    Scheme, ServerMessage,
 };
 
 use crate::session::{DictionaryNotice, Session, SessionConfig};
@@ -153,7 +154,8 @@ impl Router {
         for e in self.sessions.values_mut() {
             e.session.set_config(self.config.session_config(e.profile));
             e.private_by_app = is_private_app(&self.config, e.app_name.as_deref());
-            e.session.set_private(e.private_by_app || e.session.is_private());
+            e.session
+                .set_private(e.private_by_app || e.session.is_private());
             e.session
                 .set_hints(hints_for(&self.config, e.app_name.as_deref(), &self.hints));
         }
@@ -201,7 +203,10 @@ impl Router {
     pub fn focused_frame(&self) -> Option<(Frame, Option<Rect>)> {
         let key = self.focused?;
         let e = self.sessions.get(&key)?;
-        Some((e.session.frame(DictionaryNotice::of(&self.engine)), e.last_rect))
+        Some((
+            e.session.frame(DictionaryNotice::of(&self.engine)),
+            e.last_rect,
+        ))
     }
 
     /// One message in, one reply out.
@@ -219,7 +224,9 @@ impl Router {
                     return ServerMessage::Error {
                         code: ErrorCode::VersionMismatch,
                         server_version: PROTOCOL_VERSION,
-                        message: format!("client speaks protocol {version}, host speaks {PROTOCOL_VERSION}"),
+                        message: format!(
+                            "client speaks protocol {version}, host speaks {PROTOCOL_VERSION}"
+                        ),
                     };
                 }
                 self.hellos.insert(conn, kind);
@@ -269,7 +276,10 @@ impl Router {
                     frame: outcome.frame,
                 }
             }
-            ClientMessage::Focus { session_id, private } => {
+            ClientMessage::Focus {
+                session_id,
+                private,
+            } => {
                 let key = SessionKey { conn, session_id };
                 let Some(e) = self.sessions.get_mut(&key) else {
                     return self.unknown_session(session_id);
@@ -348,7 +358,12 @@ impl Router {
 
     /// The connection closed: its sessions go, compositions and all.
     pub fn on_disconnect(&mut self, conn: u64) {
-        let keys: Vec<SessionKey> = self.sessions.keys().filter(|k| k.conn == conn).copied().collect();
+        let keys: Vec<SessionKey> = self
+            .sessions
+            .keys()
+            .filter(|k| k.conn == conn)
+            .copied()
+            .collect();
         for k in keys {
             self.remove(k);
         }
@@ -426,7 +441,11 @@ pub const MERIDIAN_EXE: &str = "meridian.exe";
 /// The hints a session in `app_name` may be given: all of them in Meridian
 /// or an app the person opted in, none anywhere else — including a session
 /// that did not say which application it is in.
-fn hints_for(config: &RouterConfig, app_name: Option<&str>, hints: &Arc<[String]>) -> Arc<[String]> {
+fn hints_for(
+    config: &RouterConfig,
+    app_name: Option<&str>,
+    hints: &Arc<[String]>,
+) -> Arc<[String]> {
     let allowed = app_name.is_some_and(|name| {
         let name = name.trim().to_ascii_lowercase();
         name == MERIDIAN_EXE || config.context_apps.contains(&name)

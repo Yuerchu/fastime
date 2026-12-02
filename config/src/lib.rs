@@ -14,7 +14,9 @@ use serde::{Deserialize, Serialize};
 pub mod forget;
 pub use forget::{ForgetRequest, PendingForget, pending_forgets, request_forget};
 pub mod merge;
-pub use merge::{MergeKind, MergeRequest, PendingMerge, pending_merges, reject_merge, request_merge};
+pub use merge::{
+    MergeKind, MergeRequest, PendingMerge, pending_merges, reject_merge, request_merge,
+};
 
 /// Must equal `identifier` in `src-tauri/tauri.conf.json`: Tauri resolves
 /// `app_data_dir` as the platform data directory joined with it.
@@ -24,7 +26,7 @@ pub const IME_DIR_NAME: &str = "ime";
 pub const CONFIG_FILE_NAME: &str = "host.json";
 pub const DICTS_DIR_NAME: &str = "dicts";
 pub const LEARN_DIR_NAME: &str = "learn";
-/// Language model bundles, one directory each (see `meridian-ime-lm`).
+/// Language model bundles, one directory each (see `fastime-lm`).
 pub const MODELS_DIR_NAME: &str = "models";
 /// What Meridian tells the input method about the person (see [`Hints`]).
 pub const CONTEXT_DIR_NAME: &str = "context";
@@ -38,7 +40,7 @@ pub const MAX_HINT_CHARS: usize = 32;
 pub const MAX_HINTS_BYTES: u64 = 8 * 1024;
 pub const LOG_FILE_NAME: &str = "host.log";
 /// Environment variable that overrides the data directory, for the CLI and tests.
-pub const DATA_DIR_ENV: &str = "MERIDIAN_IME_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "FASTIME_DATA_DIR";
 
 pub const CONFIG_VERSION: u32 = 1;
 pub const DEFAULT_PAGE_SIZE: u8 = 5;
@@ -164,9 +166,16 @@ pub enum ConfigError {
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("{path}: {source}")]
-    Parse { path: PathBuf, source: serde_json::Error },
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
     #[error("{path}: config version {found} is newer than this build understands ({supported})")]
-    NewerVersion { path: PathBuf, found: u32, supported: u32 },
+    NewerVersion {
+        path: PathBuf,
+        found: u32,
+        supported: u32,
+    },
 }
 
 /// The input method's data directory: `$DATA_DIR_ENV` if set, else the
@@ -300,7 +309,10 @@ pub enum HintsError {
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("{path}: {source}")]
-    Parse { path: PathBuf, source: serde_json::Error },
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
     #[error("{0}")]
     Invalid(String),
 }
@@ -310,7 +322,10 @@ impl Hints {
     /// many hints, an empty or overlong one.
     pub fn check(&self) -> Result<(), HintsError> {
         if self.version != HINTS_VERSION {
-            return Err(HintsError::Invalid(format!("hints version {}", self.version)));
+            return Err(HintsError::Invalid(format!(
+                "hints version {}",
+                self.version
+            )));
         }
         if self.hints.len() > MAX_HINTS {
             return Err(HintsError::Invalid(format!(
@@ -349,7 +364,8 @@ pub fn load_hints(dirs: &ImeDirs) -> Result<Vec<String>, HintsError> {
         )));
     }
     let text = std::fs::read_to_string(&path)?;
-    let hints: Hints = serde_json::from_str(&text).map_err(|source| HintsError::Parse { path, source })?;
+    let hints: Hints =
+        serde_json::from_str(&text).map_err(|source| HintsError::Parse { path, source })?;
     hints.check()?;
     Ok(hints.hints)
 }
@@ -442,7 +458,10 @@ mod tests {
         )
         .unwrap();
         assert!(cfg.context_apps.is_empty(), "a file from before the field");
-        assert!(cfg.prediction, "prediction is on in a file from before it existed");
+        assert!(
+            cfg.prediction,
+            "prediction is on in a file from before it existed"
+        );
         let cfg = HostConfig {
             context_apps: vec![" Notepad.EXE ".into(), "".into()],
             ..Default::default()
@@ -466,7 +485,11 @@ mod tests {
         assert_eq!(back.private_apps, vec!["keepass.exe"]);
         assert!(back.is_private_app("KEEPASS.exe"));
         assert!(!back.is_private_app("notepad.exe"));
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no temp file left");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "no temp file left"
+        );
     }
 
     #[test]

@@ -17,16 +17,20 @@
 use std::fs::File;
 use std::os::windows::io::FromRawHandle;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ACCESS_DENIED, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL, LocalFree,
+};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
 use windows::Win32::Security::{
-    GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
+    TokenUser,
 };
 use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
 use windows::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows_core::{PCWSTR, PWSTR};
@@ -157,7 +161,9 @@ impl Drop for PipeListener {
 
 /// `O:<sid>G:<sid>D:(A;;GA;;;<sid>)(A;;GA;;;AC)(A;;GA;;;S-1-15-2-2)S:(ML;;NW;;;LW)`
 pub fn sddl_for(user_sid: &str) -> String {
-    format!("O:{user_sid}G:{user_sid}D:(A;;GA;;;{user_sid})(A;;GA;;;AC)(A;;GA;;;S-1-15-2-2)S:(ML;;NW;;;LW)")
+    format!(
+        "O:{user_sid}G:{user_sid}D:(A;;GA;;;{user_sid})(A;;GA;;;AC)(A;;GA;;;S-1-15-2-2)S:(ML;;NW;;;LW)"
+    )
 }
 
 fn current_user_sid() -> Result<String, PipeServerError> {
@@ -170,13 +176,22 @@ fn current_user_sid() -> Result<String, PipeServerError> {
         let mut needed = 0u32;
         let _ = GetTokenInformation(token, TokenUser, None, 0, &mut needed);
         let mut buf = vec![0u8; needed as usize];
-        let ok = GetTokenInformation(token, TokenUser, Some(buf.as_mut_ptr() as *mut _), needed, &mut needed);
+        let ok = GetTokenInformation(
+            token,
+            TokenUser,
+            Some(buf.as_mut_ptr() as *mut _),
+            needed,
+            &mut needed,
+        );
         let _ = CloseHandle(token);
         ok.map_err(|e| PipeServerError::UserSid(e.to_string()))?;
         let user = &*(buf.as_ptr() as *const TOKEN_USER);
         let mut out = PWSTR::null();
-        ConvertSidToStringSidW(user.User.Sid, &mut out).map_err(|e| PipeServerError::UserSid(e.to_string()))?;
-        let s = out.to_string().map_err(|e| PipeServerError::UserSid(e.to_string()));
+        ConvertSidToStringSidW(user.User.Sid, &mut out)
+            .map_err(|e| PipeServerError::UserSid(e.to_string()))?;
+        let s = out
+            .to_string()
+            .map_err(|e| PipeServerError::UserSid(e.to_string()));
         let _ = LocalFree(Some(HLOCAL(out.0 as *mut _)));
         s
     }
@@ -188,8 +203,13 @@ fn descriptor_from_sddl(sddl: &str) -> Result<PSECURITY_DESCRIPTOR, PipeServerEr
     // SAFETY: NUL-terminated input; `out` receives a LocalAlloc'd descriptor
     // that `PipeListener::drop` frees.
     unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(wide.as_ptr()), SDDL_REVISION_1, &mut out, None)
-            .map_err(|e| PipeServerError::Descriptor(e.to_string()))?;
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            PCWSTR(wide.as_ptr()),
+            SDDL_REVISION_1,
+            &mut out,
+            None,
+        )
+        .map_err(|e| PipeServerError::Descriptor(e.to_string()))?;
     }
     Ok(out)
 }
@@ -222,7 +242,7 @@ mod tests {
 
     #[test]
     fn second_listener_on_the_same_name_is_refused() {
-        let name = format!(r"\\.\pipe\meridian-ime-test-{}", std::process::id());
+        let name = format!(r"\\.\pipe\fastime-test-{}", std::process::id());
         let first = PipeListener::bind(&name).unwrap();
         let second = PipeListener::bind(&name);
         assert!(matches!(second, Err(PipeServerError::AlreadyRunning(_))));

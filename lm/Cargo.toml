@@ -1,14 +1,14 @@
 [package]
-name = "meridian-ime-lm"
+name = "fastime-lm"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-or-later"
+license = "GPL-3.0-only"
 authors = ["于小丘 Yuerchu <admin@yuxiaoqiu.cn>"]
-description = "Meridian 输入法的本地语言模型打分器：ONNX Runtime 动态加载，超时即退回词典"
+description = "FastIME 的本地语言模型打分器：ONNX Runtime 动态加载，超时即退回词典"
 
 [dependencies]
-meridian-ime-dict = { path = "../dict" }
-meridian-ime-engine = { path = "../engine" }
+fastime-dict = { path = "../dict" }
+fastime-engine = { path = "../engine" }
 # load-dynamic: nothing is linked at build time; the runtime is opened by path
 # at startup, so the host and the Android library build and run without one.
 # api-17: the oldest ONNX Runtime API this asks for (1.17), which is what lets

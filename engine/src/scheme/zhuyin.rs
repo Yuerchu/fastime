@@ -20,9 +20,9 @@
 
 use super::pinyin::{raw_preedit, segment_dag};
 use super::{SchemeParser, Segmentation, SyllableDag, SyllableEdge};
-use meridian_ime_dict::SyllableTable;
-use meridian_ime_dict::syllable::{ZhuyinRole, ZhuyinSymbol, zhuyin_role, zhuyin_symbol_for_key};
-use meridian_ime_proto::{PreeditKind, PreeditSegment};
+use fastime_dict::SyllableTable;
+use fastime_dict::syllable::{ZhuyinRole, ZhuyinSymbol, zhuyin_role, zhuyin_symbol_for_key};
+use fastime_proto::{PreeditKind, PreeditSegment};
 
 /// Most symbols in one syllable before its tone.
 const MAX_SYMBOLS: usize = 3;
@@ -97,7 +97,9 @@ impl SchemeParser for ZhuyinScheme<'_> {
         let n = syms.len();
         let mut dag: SyllableDag = vec![Vec::new(); n];
         for start in 0..n {
-            let Some((_, role)) = syms[start] else { continue };
+            let Some((_, role)) = syms[start] else {
+                continue;
+            };
             if role == ZhuyinRole::Tone {
                 continue;
             }
@@ -109,7 +111,11 @@ impl SchemeParser for ZhuyinScheme<'_> {
                 }
                 spelling.push(sym);
                 let end = i + 1;
-                let tone = if end < n { tone_number(syms[end]) } else { None };
+                let tone = if end < n {
+                    tone_number(syms[end])
+                } else {
+                    None
+                };
                 let tone_next = tone.is_some() || (end < n && is_tone(syms[end]));
                 if let Some(pinyin) = self.table.pinyin_of_zhuyin(&spelling) {
                     // A tone right after the syllable belongs to it; ending on
@@ -191,7 +197,10 @@ mod tests {
     use super::*;
 
     fn edges_at(dag: &SyllableDag, at: usize) -> Vec<(String, usize, bool)> {
-        dag[at].iter().map(|e| (e.text.clone(), e.end, e.complete)).collect()
+        dag[at]
+            .iter()
+            .map(|e| (e.text.clone(), e.end, e.complete))
+            .collect()
     }
 
     fn e(text: &str, end: usize, complete: bool) -> (String, usize, bool) {
@@ -216,15 +225,24 @@ mod tests {
         assert_eq!(edges_at(&dag, 0), vec![e("ni", 3, true)]);
         assert!(dag[2].is_empty(), "a tone starts nothing");
         assert_eq!(edges_at(&dag, 3), vec![e("hao", 6, true)]);
-        assert_eq!(reading(&t, "su3cl3"), vec![("ni".into(), true), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "su3cl3"),
+            vec![("ni".into(), true), ("hao".into(), true)]
+        );
         // First tone on space.
-        assert_eq!(reading(&t, "su cl "), vec![("ni".into(), true), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "su cl "),
+            vec![("ni".into(), true), ("hao".into(), true)]
+        );
     }
 
     #[test]
     fn toneless_still_parses() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "sucl"), vec![("ni".into(), true), ("hao".into(), true)]);
+        assert_eq!(
+            reading(&t, "sucl"),
+            vec![("ni".into(), true), ("hao".into(), true)]
+        );
         // ㄓㄨㄥㄍㄨㄛ
         assert_eq!(
             reading(&t, "5j/eji"),
@@ -235,10 +253,16 @@ mod tests {
     #[test]
     fn trailing_prefix_is_incomplete() {
         let t = SyllableTable::new();
-        assert_eq!(reading(&t, "su3c"), vec![("ni".into(), true), ("h".into(), false)]);
+        assert_eq!(
+            reading(&t, "su3c"),
+            vec![("ni".into(), true), ("h".into(), false)]
+        );
         let p = ZhuyinScheme::new(&t);
         let dag = p.build_dag("5");
-        assert_eq!(edges_at(&dag, 0), vec![e("zhi", 1, true), e("zh", 1, false)]);
+        assert_eq!(
+            edges_at(&dag, 0),
+            vec![e("zhi", 1, true), e("zh", 1, false)]
+        );
         let dag = p.build_dag("u");
         assert_eq!(edges_at(&dag, 0), vec![e("yi", 1, true), e("y", 1, false)]);
         let dag = p.build_dag("m");
@@ -259,7 +283,10 @@ mod tests {
     fn rejects_what_is_not_a_syllable() {
         let t = SyllableTable::new();
         let p = ZhuyinScheme::new(&t);
-        assert!(p.build_dag("3su")[0].is_empty(), "a tone key first has no edges");
+        assert!(
+            p.build_dag("3su")[0].is_empty(),
+            "a tone key first has no edges"
+        );
         assert!(p.segment("3su").is_empty());
         assert!(p.build_dag("!")[0].is_empty());
         assert!(p.segment("").is_empty());
@@ -272,7 +299,11 @@ mod tests {
         let t = SyllableTable::new();
         let p = ZhuyinScheme::new(&t);
         let seg = p.segment("su3c");
-        let shape: Vec<(String, PreeditKind)> = p.preedit("su3c", &seg).into_iter().map(|s| (s.text, s.kind)).collect();
+        let shape: Vec<(String, PreeditKind)> = p
+            .preedit("su3c", &seg)
+            .into_iter()
+            .map(|s| (s.text, s.kind))
+            .collect();
         assert_eq!(
             shape,
             vec![
@@ -282,7 +313,11 @@ mod tests {
             ]
         );
         let seg = p.segment("su cl3");
-        let text: String = p.preedit("su cl3", &seg).into_iter().map(|s| s.text).collect();
+        let text: String = p
+            .preedit("su cl3", &seg)
+            .into_iter()
+            .map(|s| s.text)
+            .collect();
         assert_eq!(text, "ㄋㄧ ㄏㄠˇ", "the first tone is drawn as nothing");
         let seg = p.segment("3su");
         assert_eq!(

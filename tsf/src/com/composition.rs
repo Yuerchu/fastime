@@ -18,13 +18,14 @@ use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
-use meridian_ime_proto::{ClientMessage, Rect};
+use fastime_proto::{ClientMessage, Rect};
 use windows::Win32::Foundation::{E_FAIL, RECT};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::TextServices::{
-    GUID_PROP_ATTRIBUTE, INSERT_TEXT_AT_SELECTION_FLAGS, ITfComposition, ITfCompositionSink, ITfCompositionSink_Impl,
-    ITfContext, ITfContextComposition, ITfEditSession, ITfEditSession_Impl, ITfInsertAtSelection, ITfRange, TF_AE_NONE,
-    TF_ANCHOR_END, TF_DEFAULT_SELECTION, TF_ES_READWRITE, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE,
+    GUID_PROP_ATTRIBUTE, INSERT_TEXT_AT_SELECTION_FLAGS, ITfComposition, ITfCompositionSink,
+    ITfCompositionSink_Impl, ITfContext, ITfContextComposition, ITfEditSession,
+    ITfEditSession_Impl, ITfInsertAtSelection, ITfRange, TF_AE_NONE, TF_ANCHOR_END,
+    TF_DEFAULT_SELECTION, TF_ES_READWRITE, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE,
 };
 use windows_core::{BOOL, Interface, Ref, Result, implement};
 
@@ -131,7 +132,10 @@ impl Shared {
     pub fn finish_as_is(self: &Rc<Self>) {
         let ctx = self.context.borrow().clone();
         if let Some(ctx) = ctx {
-            let session: ITfEditSession = FinishSession { shared: self.clone() }.into();
+            let session: ITfEditSession = FinishSession {
+                shared: self.clone(),
+            }
+            .into();
             self.request(&ctx, &session);
         }
         self.composing.set(false);
@@ -225,7 +229,11 @@ struct CompositionSink {
 }
 
 impl ITfCompositionSink_Impl for CompositionSink_Impl {
-    fn OnCompositionTerminated(&self, _ecwrite: u32, _composition: Ref<'_, ITfComposition>) -> Result<()> {
+    fn OnCompositionTerminated(
+        &self,
+        _ecwrite: u32,
+        _composition: Ref<'_, ITfComposition>,
+    ) -> Result<()> {
         self.shared.terminated();
         Ok(())
     }
@@ -243,7 +251,10 @@ fn insertion_range(ctx: &ITfContext, ec: u32) -> Result<ITfRange> {
 
 fn start_composition(shared: &Rc<Shared>, ctx: &ITfContext, ec: u32) -> Result<ITfComposition> {
     let range = insertion_range(ctx, ec)?;
-    let sink: ITfCompositionSink = CompositionSink { shared: shared.clone() }.into();
+    let sink: ITfCompositionSink = CompositionSink {
+        shared: shared.clone(),
+    }
+    .into();
     // SAFETY: COM calls under the edit cookie.
     let composition = unsafe {
         let cc: ITfContextComposition = ctx.cast()?;
@@ -291,7 +302,8 @@ fn commit_text(shared: &Shared, ctx: &ITfContext, ec: u32, text: &str) -> Result
             }
             None => {
                 let ias: ITfInsertAtSelection = ctx.cast()?;
-                let range = ias.InsertTextAtSelection(ec, INSERT_TEXT_AT_SELECTION_FLAGS(0), &utf16)?;
+                let range =
+                    ias.InsertTextAtSelection(ec, INSERT_TEXT_AT_SELECTION_FLAGS(0), &utf16)?;
                 move_caret_to_end(ctx, ec, &range)?;
             }
         }

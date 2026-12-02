@@ -1,4 +1,4 @@
-//! `meridian-ime`: the input method without an operating system around it.
+//! `fastime`: the input method without an operating system around it.
 //!
 //! Every subcommand drives the same crates the host does, so a dictionary
 //! import, a lookup or a replayed key script can be checked from a terminal
@@ -16,7 +16,7 @@ mod upgrade;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-meridian-ime <command> [args]
+fastime <command> [args]
 
   import <file.dict.yaml> [--data-dir <dir>] [--license <SPDX>] [--name <name>]
                               import a Rime dictionary into <data-dir>/dicts
@@ -39,7 +39,7 @@ meridian-ime <command> [args]
   learn  merge --add|--replace PATH [--data-dir D] [--apply true]
                               file a merge request, or write the tables now with --apply true
 
-<data-dir> defaults to $MERIDIAN_IME_DATA_DIR, then the app data directory.
+<data-dir> defaults to $FASTIME_DATA_DIR, then the app data directory.
 ";
 
 fn main() -> ExitCode {
@@ -88,7 +88,9 @@ impl Args {
         while i < args.len() {
             let a = &args[i];
             if let Some(name) = a.strip_prefix("--") {
-                let value = args.get(i + 1).ok_or_else(|| format!("--{name} needs a value"))?;
+                let value = args
+                    .get(i + 1)
+                    .ok_or_else(|| format!("--{name} needs a value"))?;
                 flags.push((name.to_string(), value.clone()));
                 i += 2;
             } else {
@@ -112,15 +114,15 @@ impl Args {
         if let Some(d) = self.flag("data-dir") {
             return Ok(std::path::PathBuf::from(d));
         }
-        meridian_ime_config::default_ime_dir()
+        fastime_config::default_ime_dir()
             .ok_or_else(|| "no data directory on this platform; pass --data-dir".to_string())
     }
 
-    pub fn scheme(&self) -> Result<meridian_ime_engine::InputScheme, String> {
+    pub fn scheme(&self) -> Result<fastime_engine::InputScheme, String> {
         match self.flag("scheme").unwrap_or("pinyin") {
-            "pinyin" => Ok(meridian_ime_engine::InputScheme::Pinyin),
-            "zhuyin" => Ok(meridian_ime_engine::InputScheme::Zhuyin),
-            "grid" => Ok(meridian_ime_engine::InputScheme::Grid),
+            "pinyin" => Ok(fastime_engine::InputScheme::Pinyin),
+            "zhuyin" => Ok(fastime_engine::InputScheme::Zhuyin),
+            "grid" => Ok(fastime_engine::InputScheme::Grid),
             other => Err(format!("unknown scheme {other:?}")),
         }
     }

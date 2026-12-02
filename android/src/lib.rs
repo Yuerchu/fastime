@@ -4,9 +4,9 @@
 //! text service talks to it over a pipe, because a text service is loaded
 //! into other people's processes. An Android keyboard is a service in its own
 //! process (`:ime`), so there is nothing to talk to: [`ImeHost`] is one
-//! [`Session`](meridian_ime_session::Session) with the same engine, learner,
+//! [`Session`](fastime_session::Session) with the same engine, learner,
 //! scorer and hints the Windows host builds — read by the same
-//! `meridian_ime_host::data` — driven by direct calls. One keyboard types into
+//! `fastime_host::data` — driven by direct calls. One keyboard types into
 //! one field at a time, so there is no router.
 //!
 //! [`ImeHost`] knows nothing about Android and is tested on the desktop. The

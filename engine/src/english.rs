@@ -6,8 +6,8 @@
 
 use std::collections::HashSet;
 
-use meridian_ime_dict::Hit;
-use meridian_ime_proto::{PreeditKind, PreeditSegment};
+use fastime_dict::Hit;
+use fastime_proto::{PreeditKind, PreeditSegment};
 
 use crate::learn::Learner;
 use crate::query::{Candidate, CandidateSource, Engine, Query};
@@ -139,7 +139,13 @@ fn score_hit(hit: &Hit, text: &str, learner: &dyn Learner) -> f64 {
     hit.log_prob + bonus
 }
 
-fn make_candidate(text: String, code: String, score: f64, user: bool, consumed: usize) -> Candidate {
+fn make_candidate(
+    text: String,
+    code: String,
+    score: f64,
+    user: bool,
+    consumed: usize,
+) -> Candidate {
     Candidate {
         words: vec![(text.clone(), code)],
         text,
@@ -342,7 +348,10 @@ mod tests {
             texts.contains(&"In"),
             "single capital I should title-case, not ALL-CAPS: {texts:?}"
         );
-        assert!(!texts.contains(&"IN"), "single capital I must not all-caps: {texts:?}");
+        assert!(
+            !texts.contains(&"IN"),
+            "single capital I must not all-caps: {texts:?}"
+        );
 
         let q = query(&eng, "Im", &learner);
         assert_eq!(q.candidates[0].text, "I'm");

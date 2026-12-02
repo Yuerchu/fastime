@@ -9,8 +9,8 @@
 //! Grid keys go by their names: `<ai>` `<ao>` `<ei>` `<ou>` `<er>` `<ng>`, and the
 //! tone keys `<t1>`…`<t5>` (ˉ ˊ ˇ ˋ ˙). `ny<t3>h<ao><t3>` is 你好 in the grid.
 
-use meridian_ime_engine::grid_token_by_name;
-use meridian_ime_proto::KeyEvent;
+use fastime_engine::grid_token_by_name;
+use fastime_proto::KeyEvent;
 
 use crate::keys::*;
 

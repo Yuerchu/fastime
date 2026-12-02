@@ -7,9 +7,9 @@
 use std::io::BufRead;
 use std::sync::Arc;
 
-use meridian_ime_dict::{Catalog, DictSet};
-use meridian_ime_engine::{Engine, MemoryLearner};
-use meridian_ime_session::{KeyOutcome, Session, SessionConfig, keys::VK_SHIFT, parse_script};
+use fastime_dict::{Catalog, DictSet};
+use fastime_engine::{Engine, MemoryLearner};
+use fastime_session::{KeyOutcome, Session, SessionConfig, keys::VK_SHIFT, parse_script};
 
 use crate::Args;
 
@@ -45,7 +45,7 @@ pub fn run_repl(args: &[String]) -> Result<(), String> {
 
 fn setup(args: &Args) -> Result<(Arc<Engine>, Session), String> {
     let data_dir = args.data_dir()?;
-    let dirs = meridian_ime_config::ImeDirs::new(&data_dir);
+    let dirs = fastime_config::ImeDirs::new(&data_dir);
     let set: DictSet = match Catalog::load(&dirs.dicts()) {
         Ok(catalog) => catalog.open_all(&dirs.dicts()),
         Err(e) => return Err(format!("cannot read the dictionary catalog: {e}")),
@@ -58,7 +58,12 @@ fn setup(args: &Args) -> Result<(Arc<Engine>, Session), String> {
     Ok((engine, Session::new(config)))
 }
 
-fn replay(engine: &Engine, session: &mut Session, learner: &mut MemoryLearner, script: &str) -> Result<(), String> {
+fn replay(
+    engine: &Engine,
+    session: &mut Session,
+    learner: &mut MemoryLearner,
+    script: &str,
+) -> Result<(), String> {
     let events = parse_script(script)?;
     for ev in events {
         let label = match ev.ch {
