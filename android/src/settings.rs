@@ -8,13 +8,13 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use fastime_config::{ForgetRequest, HostConfig, ImeDirs};
+use fastime_config::{ForgetRequest, HostConfig, ImeDirs, MergeKind, pending_merges, request_merge};
 use fastime_dict::catalog::{Catalog, CatalogEntry};
 use fastime_dict::format::upgrade::upgrade_in_place;
 use fastime_dict::rime::{ImportOptions, import as import_rime_dict};
 use fastime_dict::{DictError, DictFile, DictKind, SyllableTable};
-use fastime_engine::learn::FileLearner;
-use serde::Serialize;
+use fastime_engine::learn::{FileLearner, MemoryLearner};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DictInfo {
@@ -66,6 +66,24 @@ pub struct HintsStatus {
     pub count: usize,
     pub sample: Vec<String>,
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LearnTransferSummary {
+    pub words: usize,
+    pub weights: usize,
+    pub choices: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LearnManifest {
+    format: u32,
+    kind: String,
+}
+
+const LEARN_MANIFEST_FILE: &str = "manifest.json";
+const LEARN_MANIFEST_FORMAT: u32 = 1;
+const LEARN_MANIFEST_KIND: &str = "ime-learn";
 
 fn kind_label(kind: DictKind) -> &'static str {
     match kind {
@@ -367,10 +385,27 @@ pub fn remove_dict(root: impl AsRef<Path>, file: &str) -> Result<bool, String> {
     Ok(removed)
 }
 
+/// Reads effective learned tables (`learn/` plus any queued `learn/merge/` requests)
+/// without mutating disk, so newly imported Meridian backups appear immediately.
+fn effective_learner(dirs: &ImeDirs) -> Result<MemoryLearner, String> {
+    let mut learner = FileLearner::read(&dirs.learn()).map_err(|e| e.to_string())?;
+    for pending in pending_merges(dirs).unwrap_or_default() {
+        let Ok(req) = pending.request else { continue };
+        let Ok(incoming) = FileLearner::read(&pending.path) else {
+            continue;
+        };
+        match req.kind {
+            MergeKind::Add => learner.absorb(&incoming),
+            MergeKind::Replace => learner = incoming,
+        }
+    }
+    Ok(learner)
+}
+
 /// Reads the learned tables for display in settings (filtered by optional substring).
 pub fn list_learned(root: impl AsRef<Path>, query: Option<&str>, limit: usize) -> Result<LearnedSummary, String> {
     let dirs = ImeDirs::new(root.as_ref());
-    let learner = FileLearner::read(&dirs.learn()).map_err(|e| e.to_string())?;
+    let learner = effective_learner(&dirs)?;
     let q = query.map(str::trim).filter(|s| !s.is_empty());
 
     let mut items: Vec<LearnedItem> = Vec::new();
@@ -405,6 +440,67 @@ pub fn list_learned(root: impl AsRef<Path>, query: Option<&str>, limit: usize) -
         total_weights: learner.weights().len(),
         items,
     })
+}
+
+/// Exports the effective learned tables + Meridian-compatible `manifest.json` into `out_dir`.
+pub fn export_learn_dir(root: impl AsRef<Path>, out_dir: impl AsRef<Path>) -> Result<LearnTransferSummary, String> {
+    let dirs = ImeDirs::new(root.as_ref());
+    let out = out_dir.as_ref();
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let learner = effective_learner(&dirs)?;
+    FileLearner::write_tables(out, &learner).map_err(|e| e.to_string())?;
+    let manifest = LearnManifest {
+        format: LEARN_MANIFEST_FORMAT,
+        kind: LEARN_MANIFEST_KIND.into(),
+    };
+    let manifest_bytes = serde_json::to_vec(&manifest).map_err(|e| e.to_string())?;
+    std::fs::write(out.join(LEARN_MANIFEST_FILE), manifest_bytes).map_err(|e| e.to_string())?;
+    Ok(LearnTransferSummary {
+        words: learner.words().len(),
+        weights: learner.weights().len(),
+        choices: learner.choices().len(),
+    })
+}
+
+/// Validates an unpacked Meridian / FastIME learn backup directory (with optional `manifest.json`
+/// and `user*.tsv` tables) and queues an atomic merge request for `:ime`.
+pub fn import_learn_dir(
+    root: impl AsRef<Path>,
+    src_dir: impl AsRef<Path>,
+    replace: bool,
+) -> Result<LearnTransferSummary, String> {
+    let src = src_dir.as_ref();
+    let manifest_path = src.join(LEARN_MANIFEST_FILE);
+    if manifest_path.is_file() {
+        let text = std::fs::read_to_string(&manifest_path).map_err(|e| format!("manifest.json: {e}"))?;
+        let manifest: LearnManifest = serde_json::from_str(&text).map_err(|e| format!("manifest.json: {e}"))?;
+        if manifest.format > LEARN_MANIFEST_FORMAT {
+            return Err(format!(
+                "learn backup format {} is newer than supported",
+                manifest.format
+            ));
+        }
+        if manifest.kind != LEARN_MANIFEST_KIND {
+            return Err(format!(
+                "not a Meridian/FastIME learn backup (kind {:?})",
+                manifest.kind
+            ));
+        }
+    }
+    let incoming = FileLearner::read(src).map_err(|e| format!("cannot read learned tables: {e}"))?;
+    let summary = LearnTransferSummary {
+        words: incoming.words().len(),
+        weights: incoming.weights().len(),
+        choices: incoming.choices().len(),
+    };
+    if summary.words == 0 && summary.weights == 0 && summary.choices == 0 {
+        return Err("备份中未找到任何学习词条（缺少 user*.tsv 或内容为空）".into());
+    }
+    let dirs = ImeDirs::new(root.as_ref());
+    dirs.ensure().map_err(|e| e.to_string())?;
+    let kind = if replace { MergeKind::Replace } else { MergeKind::Add };
+    request_merge(&dirs, kind, src).map_err(|e| e.to_string())?;
+    Ok(summary)
 }
 
 /// Issues a forget request that the `:ime` process applies on next refresh.
@@ -544,5 +640,33 @@ mod tests {
 
         assert!(remove_dict(&data, "alpha.mdict").unwrap());
         assert_eq!(list_dicts(&data).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn meridian_learn_backup_exports_and_imports_immediately() {
+        let tmp = tempdir().unwrap();
+        let src_meridian = tmp.path().join("meridian-export");
+        std::fs::create_dir_all(&src_meridian).unwrap();
+        std::fs::write(src_meridian.join("manifest.json"), r#"{"format":1,"kind":"ime-learn"}"#).unwrap();
+        std::fs::write(src_meridian.join("user.tsv"), "子午线\t12\n快速输入\t5\n").unwrap();
+        std::fs::write(src_meridian.join("user-words.tsv"), "zi wu xian\t子午线\t4\n").unwrap();
+
+        let data = tmp.path().join("fastime");
+        let imp = import_learn_dir(&data, &src_meridian, false).unwrap();
+        assert_eq!(imp.words, 1);
+        assert_eq!(imp.weights, 2);
+
+        // Pending merge is reflected immediately in list_learned before :ime wakes up.
+        let listed = list_learned(&data, None, 50).unwrap();
+        assert_eq!(listed.total_words, 1);
+        assert_eq!(listed.total_weights, 2);
+        assert_eq!(listed.items[0].text, "快速输入"); // weight=5 vs word=4
+
+        // Round-trip export includes manifest.json + tables.
+        let out_dir = tmp.path().join("exported");
+        let exp = export_learn_dir(&data, &out_dir).unwrap();
+        assert_eq!(exp.words, 1);
+        assert!(out_dir.join("manifest.json").is_file());
+        assert!(out_dir.join("user-words.tsv").is_file());
     }
 }

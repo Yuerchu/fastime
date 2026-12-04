@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -37,8 +39,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,12 +53,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -120,18 +124,21 @@ internal fun RowScope.Toolbar(state: KeyboardState, actions: KeyboardActions, wi
 /** `accent` for a code: the one thing on the bar the field is waiting for. */
 @Composable
 private fun PasteChip(clip: Clip, label: String, accent: Boolean, onPaste: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val fill = if (accent) colors.primaryContainer else colors.secondaryContainer
-  val ink = if (accent) colors.onPrimaryContainer else colors.onSecondaryContainer
+  val kb = LocalKeyboardColors.current
+  val fill = if (accent) kb.accentChipBg else kb.pillFill
+  val ink = if (accent) kb.accentChipInk else kb.text
+  val border = if (accent) kb.accentChipBorder else kb.border
   Surface(
-    Modifier.padding(horizontal = 4.dp).height(32.dp).clickable(onClick = onPaste),
-    shape = RoundedCornerShape(16.dp),
+    Modifier.padding(horizontal = 4.dp).height(30.dp).clickable(onClick = onPaste),
+    shape = RoundedCornerShape(999.dp),
     color = fill,
     contentColor = ink,
+    border = BorderStroke(1.dp, border),
+    shadowElevation = 0.dp,
   ) {
     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text("$label  ", fontSize = 13.sp, color = ink.copy(alpha = 0.7f))
-      Text(oneLine(clip.text), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text("$label  ", fontSize = 12.sp, color = if (accent) ink else kb.textSecondary)
+      Text(oneLine(clip.text), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -166,48 +173,54 @@ internal fun PanelBar(panel: Panel, state: KeyboardState, actions: KeyboardActio
     CandidateGridBar(state, actions)
     return
   }
-  Row(Modifier.fillMaxWidth().height(BAR_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-    BarButton(R.drawable.ime_keyboard, "返回键盘") { actions.onPanel(null) }
-    Text(
-      when (panel) {
-        Panel.EDIT -> "编辑"
-        Panel.CLIPBOARD -> "剪贴板"
-        Panel.EMOJI -> "表情"
-        else -> "符号"
-      },
-      Modifier.weight(1f).padding(horizontal = 4.dp),
-      fontSize = 15.sp,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (panel == Panel.CLIPBOARD) {
-      RecordingToggle(state.recording) { actions.onRecording(!state.recording) }
-      BarButton(R.drawable.ime_bin, "清空未固定的") { actions.onClearClips() }
+  val kb = LocalKeyboardColors.current
+  Column(Modifier.fillMaxWidth().background(kb.barBg)) {
+    Row(Modifier.fillMaxWidth().height(BAR_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+      BarButton(R.drawable.ime_keyboard, "返回键盘") { actions.onPanel(null) }
+      Text(
+        when (panel) {
+          Panel.EDIT -> "编辑"
+          Panel.CLIPBOARD -> "剪贴板"
+          Panel.EMOJI -> "表情"
+          else -> "符号"
+        },
+        Modifier.weight(1f).padding(horizontal = 4.dp),
+        fontSize = 15.sp,
+        color = kb.text,
+      )
+      if (panel == Panel.CLIPBOARD) {
+        RecordingToggle(state.recording) { actions.onRecording(!state.recording) }
+        BarButton(R.drawable.ime_bin, "清空未固定的") { actions.onClearClips() }
+      }
+      BarButton(R.drawable.ime_hide, "收起键盘") { actions.onHide() }
     }
-    BarButton(R.drawable.ime_hide, "收起键盘") { actions.onHide() }
+    HorizontalDivider(thickness = 1.dp, color = kb.border)
   }
 }
 
 @Composable
 private fun RecordingToggle(on: Boolean, onToggle: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
+  val kb = LocalKeyboardColors.current
   val fill by animateColorAsState(
-    if (on) colors.primaryContainer else colors.surfaceContainerHighest,
-    defaultEffects(),
+    if (on) kb.actionFill else kb.pillFill,
+    fastEffects(),
     label = "recording fill",
   )
   val ink by animateColorAsState(
-    if (on) colors.onPrimaryContainer else colors.onSurfaceVariant,
-    defaultEffects(),
+    if (on) kb.actionInk else kb.textSecondary,
+    fastEffects(),
     label = "recording ink",
   )
   Surface(
-    Modifier.height(32.dp).clickable(onClick = onToggle),
-    shape = RoundedCornerShape(16.dp),
+    Modifier.height(30.dp).clickable(onClick = onToggle),
+    shape = RoundedCornerShape(999.dp),
     color = fill,
     contentColor = ink,
+    border = if (on) null else BorderStroke(1.dp, kb.border),
+    shadowElevation = 0.dp,
   ) {
     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-      Text(if (on) "记录中" else "已暂停", fontSize = 13.sp)
+      Text(if (on) "记录中" else "已暂停", fontSize = 12.sp)
     }
   }
 }
@@ -271,17 +284,30 @@ private fun PanelKey(
   onPress: () -> Unit,
 ) {
   val view = LocalView.current
-  val colors = MaterialTheme.colorScheme
+  val kb = LocalKeyboardColors.current
   var pressed by remember { mutableStateOf(false) }
   val latest by rememberUpdatedState(onPress)
   val latestHaptic by rememberUpdatedState(haptic)
-  val (restFill, restInk) = when {
-    action -> colors.primary to colors.onPrimary
-    active -> colors.primaryContainer to colors.onPrimaryContainer
-    else -> colors.secondaryContainer to colors.onSecondaryContainer
+  val restFill: Color
+  val pressedFill: Color
+  val restInk: Color
+  val borderColor: Color
+  when {
+    action || active -> {
+      restFill = kb.actionFill
+      pressedFill = kb.actionPressed
+      restInk = kb.actionInk
+      borderColor = Color.Transparent
+    }
+    else -> {
+      restFill = kb.charFill
+      pressedFill = kb.charPressed
+      restInk = kb.charInk
+      borderColor = kb.charBorder
+    }
   }
-  val fill by animateColorAsState(restFill, defaultEffects(), label = "panel key fill")
-  val ink by animateColorAsState(restInk, defaultEffects(), label = "panel key ink")
+  val fill by animateColorAsState(restFill, fastEffects(), label = "panel key fill")
+  val ink by animateColorAsState(restInk, fastEffects(), label = "panel key ink")
   Box(
     modifier
       .fillMaxHeight()
@@ -300,23 +326,30 @@ private fun PanelKey(
         }
       },
   ) {
-    val (color, corner) = keyLook(pressed, fill, ink)
+    val (color, scale) = keyLook(pressed, fill, pressedFill)
     Surface(
-      Modifier.fillMaxSize(),
-      shape = RoundedCornerShape(corner),
+      Modifier
+        .fillMaxSize()
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        },
+      shape = RoundedCornerShape(KEY_CORNER),
       color = color,
       contentColor = ink,
+      border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
+      shadowElevation = 0.dp,
     ) {
       Box(contentAlignment = Alignment.Center) {
         if (icon != null) {
           Icon(
             painterResource(icon),
             contentDescription = label,
-            Modifier.size(24.dp).scale(scaleX = if (mirrored) -1f else 1f, scaleY = 1f),
+            Modifier.size(22.dp).scale(scaleX = if (mirrored) -1f else 1f, scaleY = 1f),
             tint = ink,
           )
         } else {
-          Text(label, fontSize = 16.sp, textAlign = TextAlign.Center)
+          Text(label, fontSize = 15.sp, textAlign = TextAlign.Center)
         }
       }
     }
@@ -329,7 +362,7 @@ private fun PanelKey(
  */
 @Composable
 internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
-  val colors = MaterialTheme.colorScheme
+  val kb = LocalKeyboardColors.current
   if (state.clips.isEmpty()) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
       Text(
@@ -340,7 +373,7 @@ internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
         },
         fontSize = 14.sp,
         textAlign = TextAlign.Center,
-        color = colors.onSurfaceVariant,
+        color = kb.textSecondary,
       )
     }
     return
@@ -356,9 +389,11 @@ internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
           .animateItem(fadeInSpec = defaultEffects(), placementSpec = defaultSpatial(), fadeOutSpec = fastEffects())
           .fillMaxWidth()
           .clickable { actions.onPasteClip(clip) },
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceBright,
-        contentColor = colors.onSurface,
+        shape = RoundedCornerShape(14.dp),
+        color = kb.charFill,
+        contentColor = kb.text,
+        border = BorderStroke(1.dp, kb.border),
+        shadowElevation = 0.dp,
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text(
@@ -386,19 +421,23 @@ internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
  */
 @Composable
 private fun CandidateGridBar(state: KeyboardState, actions: KeyboardActions) {
+  val kb = LocalKeyboardColors.current
   val frame = state.frame
-  Row(Modifier.fillMaxWidth().height(BAR_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-    Text(
-      frame?.preeditText.orEmpty(),
-      Modifier.weight(1f).padding(horizontal = 14.dp),
-      fontSize = 15.sp,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-    if (frame != null && frame.page > 0) BarButton("‹") { actions.onPage(forward = false) }
-    if (frame != null && frame.page + 1 < frame.pageCount) BarButton("›") { actions.onPage(forward = true) }
-    BarButton(R.drawable.ime_collapse, "收起候选") { actions.onPanel(null) }
+  Column(Modifier.fillMaxWidth().background(kb.barBg)) {
+    Row(Modifier.fillMaxWidth().height(BAR_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        frame?.preeditText.orEmpty(),
+        Modifier.weight(1f).padding(horizontal = 14.dp),
+        fontSize = 15.sp,
+        color = kb.textSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (frame != null && frame.page > 0) BarButton("‹") { actions.onPage(forward = false) }
+      if (frame != null && frame.page + 1 < frame.pageCount) BarButton("›") { actions.onPage(forward = true) }
+      BarButton(R.drawable.ime_collapse, "收起候选") { actions.onPanel(null) }
+    }
+    HorizontalDivider(thickness = 1.dp, color = kb.border)
   }
 }
 
@@ -413,7 +452,7 @@ private const val GRID_COLUMNS = 6
 @Composable
 internal fun CandidateGrid(state: KeyboardState, actions: KeyboardActions) {
   val frame = state.frame ?: return
-  val colors = MaterialTheme.colorScheme
+  val kb = LocalKeyboardColors.current
   val gridState = rememberLazyGridState()
   LaunchedEffect(frame.preeditText, frame.candidates.firstOrNull()?.text, frame.page) {
     gridState.scrollToItem(0)
@@ -429,15 +468,28 @@ internal fun CandidateGrid(state: KeyboardState, actions: KeyboardActions) {
     ) { index, candidate ->
       val highlighted = index == frame.highlight
       Box(
-        Modifier.height(52.dp).clickable { actions.onChoose(index) },
+        Modifier
+          .height(50.dp)
+          .padding(3.dp)
+          .then(
+            if (highlighted) {
+              Modifier
+                .background(kb.pillFill, RoundedCornerShape(KEY_CORNER))
+                .border(1.dp, kb.border, RoundedCornerShape(KEY_CORNER))
+            } else {
+              Modifier
+            },
+          )
+          .clickable { actions.onChoose(index) },
         contentAlignment = Alignment.Center,
       ) {
         Text(
           candidate.text,
-          fontSize = 20.sp,
+          fontSize = 19.sp,
+          fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          color = if (highlighted) colors.primary else colors.onSurface,
+          color = kb.text,
         )
       }
     }
@@ -451,29 +503,35 @@ internal fun CandidateGrid(state: KeyboardState, actions: KeyboardActions) {
 @Composable
 internal fun SymbolsPanel(actions: KeyboardActions) {
   var page by remember { mutableStateOf(0) }
-  val colors = MaterialTheme.colorScheme
+  val kb = LocalKeyboardColors.current
   Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp)) {
       SYMBOL_PAGES.forEachIndexed { i, p ->
         val selected = i == page
         val fill by animateColorAsState(
-          if (selected) colors.primaryContainer else colors.primaryContainer.copy(alpha = 0f),
-          defaultEffects(),
+          if (selected) kb.charFill else Color.Transparent,
+          fastEffects(),
           label = "tab fill",
         )
         val ink by animateColorAsState(
-          if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-          defaultEffects(),
+          if (selected) kb.text else kb.textSecondary,
+          fastEffects(),
           label = "tab ink",
         )
         Surface(
-          Modifier.padding(end = 6.dp).height(32.dp).clickable { page = i },
-          shape = RoundedCornerShape(16.dp),
+          Modifier.padding(end = 6.dp).height(30.dp).clickable { page = i },
+          shape = RoundedCornerShape(KEY_CORNER),
           color = fill,
           contentColor = ink,
+          border = if (selected) BorderStroke(1.dp, kb.borderStrong) else null,
+          shadowElevation = 0.dp,
         ) {
-          Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(p.name, fontSize = 14.sp)
+          Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(
+              p.name,
+              fontSize = 13.sp,
+              fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            )
           }
         }
       }
@@ -501,7 +559,7 @@ internal fun SymbolsPanel(actions: KeyboardActions) {
             Modifier.height(48.dp).clickable { actions.onKey(KeyAction.Text(symbol)) },
             contentAlignment = Alignment.Center,
           ) {
-            Text(symbol, fontSize = if (symbols.wide) 15.sp else 20.sp, maxLines = 1, color = colors.onSurface)
+            Text(symbol, fontSize = if (symbols.wide) 15.sp else 20.sp, maxLines = 1, color = kb.text)
           }
         }
       }

@@ -1,5 +1,11 @@
 package cn.yuxiaoqiu.yuerchu.ui.theme
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -182,7 +188,9 @@ data class YuerchuShapes(
     val panelRadius: Dp = 20.dp,
     val surfaceRadius: Dp = 28.dp,
     val item: RoundedCornerShape = RoundedCornerShape(10.dp),
+    val controlSm: RoundedCornerShape = RoundedCornerShape(12.dp),
     val control: RoundedCornerShape = RoundedCornerShape(14.dp),
+    val controlLg: RoundedCornerShape = RoundedCornerShape(16.dp),
     val panel: RoundedCornerShape = RoundedCornerShape(20.dp),
     val surface: RoundedCornerShape = RoundedCornerShape(28.dp),
     val pill: RoundedCornerShape = RoundedCornerShape(999.dp),
@@ -224,27 +232,56 @@ data class YuerchuTypography(
     fun tabular(style: TextStyle): TextStyle = style.copy(fontFeatureSettings = "tnum")
 }
 
-/** Motion tokens: reduced mode swaps token values rather than branching in components (DESIGN.md §5.1). */
+/**
+ * Motion tokens matching `yuerchu-ui/packages/ui/src/styles/tokens.css` §5.2:
+ * critically damped spring (bounce = 0, visualDuration ~0.35s) and restrained
+ * cubic-bezier curves. Reduced mode swaps token values cleanly without branching.
+ */
 @Immutable
 data class YuerchuMotion(
     val durInstantMs: Int,
     val durFastMs: Int,
     val durStandardMs: Int,
+    val durConsideredMs: Int,
     val pressScale: Float,
-)
+    val easeStandard: Easing,
+    val easeEnter: Easing,
+    val easeExit: Easing,
+    val springStiffness: Float,
+) {
+    fun <T> fastTween(): FiniteAnimationSpec<T> = tween(durFastMs, easing = easeStandard)
+    fun <T> standardTween(): FiniteAnimationSpec<T> = tween(durStandardMs, easing = easeEnter)
+    fun <T> exitTween(): FiniteAnimationSpec<T> = tween(durFastMs, easing = easeExit)
+    fun <T> springSpec(): FiniteAnimationSpec<T> =
+        if (durStandardMs == 0) tween(0) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = springStiffness)
+}
+
+private val EaseStandard = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val EaseEnter = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+private val EaseExit = CubicBezierEasing(0.7f, 0f, 0.84f, 0f)
 
 val YuerchuStandardMotion = YuerchuMotion(
     durInstantMs = 120,
     durFastMs = 160,
     durStandardMs = 240,
+    durConsideredMs = 480,
     pressScale = 0.97f,
+    easeStandard = EaseStandard,
+    easeEnter = EaseEnter,
+    easeExit = EaseExit,
+    springStiffness = 460f,
 )
 
 val YuerchuReducedMotion = YuerchuMotion(
     durInstantMs = 0,
     durFastMs = 80,
     durStandardMs = 0,
+    durConsideredMs = 0,
     pressScale = 1f,
+    easeStandard = EaseStandard,
+    easeEnter = EaseEnter,
+    easeExit = EaseExit,
+    springStiffness = 1500f,
 )
 
 val LocalYuerchuColors = staticCompositionLocalOf { YuerchuLightColors }

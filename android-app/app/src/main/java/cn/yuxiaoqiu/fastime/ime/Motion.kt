@@ -1,15 +1,12 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package cn.yuxiaoqiu.fastime.ime
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,70 +15,70 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuTheme
 
-// Every animation on the keyboard takes its spring from the theme's motion
-// scheme (Material 3 Expressive): spatial springs, for where and how big a
-// thing is, overshoot and settle; effects springs, for colour and opacity, do
-// not. Nothing here stands between a key and what it types — a press shows at
-// once and candidates are never faded in — only what follows is animated.
-//
-// And what says what a release or a tap will do — a menu's highlight, an item
-// a finger is aimed at — is never moved or recoloured on a delay: animate its
-// size or opacity in place, never its position. Both times this was broken
-// (a long-press menu that grew in, a highlight that sprang between items)
-// the item that looked chosen was not the one typed, and both were found in
-// review rather than on the device.
+// Keyboard motion follows Yuerchu UI (DESIGN.md §5): critically damped springs
+// (bounce = 0) and restrained ease-out curves. Nothing stands between a key
+// tap and its feedback — presses show immediately with crisp surface shift and
+// subtle scale (`pressScale = 0.97f`), never bouncy M3E corner-morphing blobs.
 
 @Composable
-internal fun <T> fastSpatial(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.fastSpatialSpec()
+internal fun <T> fastSpatial(): FiniteAnimationSpec<T> = YuerchuTheme.motion.springSpec()
 
 @Composable
-internal fun <T> defaultSpatial(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.defaultSpatialSpec()
+internal fun <T> defaultSpatial(): FiniteAnimationSpec<T> = YuerchuTheme.motion.springSpec()
 
 @Composable
-internal fun <T> fastEffects(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.fastEffectsSpec()
+internal fun <T> fastEffects(): FiniteAnimationSpec<T> = YuerchuTheme.motion.fastTween()
 
 @Composable
-internal fun <T> defaultEffects(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.defaultEffectsSpec()
+internal fun <T> defaultEffects(): FiniteAnimationSpec<T> = YuerchuTheme.motion.standardTween()
 
+@Composable
+internal fun <T> exitEffects(): FiniteAnimationSpec<T> = YuerchuTheme.motion.exitTween()
+
+/** Fixed crisp `--radius-item` keycap corner; never morphs on press. */
 internal val KEY_CORNER = 10.dp
-private val PRESSED_KEY_CORNER = 18.dp
 
 /**
- * A key's fill and corner. Pressing darkens it at once, since the press is
- * the feedback, and rounds it on a spring; letting go fades the colour back
- * and springs the corner square again.
+ * A key's animated surface fill and restrained tactile press scale (`0.97f`).
+ * Pressing snaps fill immediately for zero-latency feedback; release eases back
+ * smoothly on Yuerchu's ease-standard / critically damped spring.
  */
 @Composable
-internal fun keyLook(pressed: Boolean, fill: Color, ink: Color): Pair<Color, Dp> {
+internal fun keyLook(pressed: Boolean, fill: Color, pressedFill: Color): Pair<Color, Float> {
+  val motion = YuerchuTheme.motion
   val color by animateColorAsState(
-    if (pressed) lerpColor(fill, ink, 0.18f) else fill,
-    if (pressed) snap() else fastEffects(),
+    targetValue = if (pressed) pressedFill else fill,
+    animationSpec = if (pressed) snap() else fastEffects(),
     label = "key fill",
   )
-  val corner by animateDpAsState(if (pressed) PRESSED_KEY_CORNER else KEY_CORNER, fastSpatial(), label = "key corner")
-  return color to corner
+  val scale by animateFloatAsState(
+    targetValue = if (pressed) motion.pressScale else 1f,
+    animationSpec = if (pressed) tween(motion.durInstantMs) else motion.springSpec(),
+    label = "key scale",
+  )
+  return color to scale
 }
 
-/** 0 → 1 on a spring each time `key` changes: how far something has appeared. */
+/** 0 -> 1 on a restrained ease-out each time `key` changes (zero overshoot). */
 @Composable
 internal fun rememberAppear(key: Any?): Animatable<Float, AnimationVector1D> {
-  val spec = fastSpatial<Float>()
+  val spec = fastEffects<Float>()
   val progress = remember(key) { Animatable(0f) }
   LaunchedEffect(key) { progress.animateTo(1f, spec) }
   return progress
 }
 
 /**
- * Grows out of `origin` from `from` of its size as `progress` appears. Read
- * in the layer, so a frame of it redraws and recomposes nothing.
+ * Subtle scale + opacity entrance read in the graphics layer so frames
+ * recompose nothing.
  */
 internal fun Modifier.popIn(
   progress: Animatable<Float, AnimationVector1D>,
   origin: TransformOrigin,
-  from: Float = 0.6f,
+  from: Float = 0.94f,
 ): Modifier = graphicsLayer {
   val p = progress.value
   val scale = from + (1f - from) * p

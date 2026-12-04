@@ -12,15 +12,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -52,13 +53,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -67,6 +66,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -75,6 +75,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -109,9 +110,9 @@ import cn.yuxiaoqiu.fastime.R
 import cn.yuxiaoqiu.fastime.data.AppearancePrefs
 import cn.yuxiaoqiu.fastime.data.KeyboardPalette
 import cn.yuxiaoqiu.fastime.data.ThemeMode
+import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuColors
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuDarkColors
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuLightColors
-import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuPalette
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuTheme
 
 /** What the keyboard draws; written by the service, read by Compose. */
@@ -203,39 +204,102 @@ private const val LONG_PRESS_MS = 300L
 private const val REPEAT_DELAY_MS = 400L
 private const val REPEAT_EVERY_MS = 50L
 
-private fun yuerchuKeyboardColorScheme(dark: Boolean) = if (dark) {
-  darkColorScheme(
-    primary = YuerchuDarkColors.ink,
-    onPrimary = YuerchuDarkColors.inkFg,
-    secondaryContainer = YuerchuPalette.Neutral900,
-    onSecondaryContainer = YuerchuPalette.Neutral300,
-    tertiaryContainer = Color(0xFF1A2738),
-    onTertiaryContainer = YuerchuPalette.Blue300,
-    surfaceContainer = YuerchuPalette.Neutral950,
-    surfaceBright = YuerchuPalette.Neutral800,
-    surfaceContainerHighest = YuerchuPalette.Neutral700,
-    onSurface = YuerchuPalette.Neutral50,
-    onSurfaceVariant = YuerchuPalette.Neutral400,
-    outlineVariant = YuerchuPalette.Neutral800,
-  )
-} else {
-  lightColorScheme(
-    primary = YuerchuLightColors.ink,
-    onPrimary = YuerchuLightColors.inkFg,
-    secondaryContainer = YuerchuPalette.Neutral200,
-    onSecondaryContainer = YuerchuPalette.Neutral700,
-    tertiaryContainer = Color(0xFFE7F0FF),
-    onTertiaryContainer = YuerchuPalette.Blue700,
-    surfaceContainer = YuerchuPalette.Neutral100,
-    surfaceBright = YuerchuPalette.White,
-    surfaceContainerHighest = YuerchuPalette.Neutral200,
-    onSurface = YuerchuPalette.Neutral950,
-    onSurfaceVariant = YuerchuPalette.Neutral550,
-    outlineVariant = YuerchuPalette.Neutral200,
-  )
-}
+@Immutable
+internal data class KeyboardColors(
+  val boardBg: Color,
+  val barBg: Color,
+  val border: Color,
+  val borderStrong: Color,
+  val text: Color,
+  val textSecondary: Color,
+  val charFill: Color,
+  val charPressed: Color,
+  val charInk: Color,
+  val charBorder: Color,
+  val fnFill: Color,
+  val fnPressed: Color,
+  val fnInk: Color,
+  val fnBorder: Color,
+  val toneFill: Color,
+  val tonePressed: Color,
+  val toneInk: Color,
+  val toneBorder: Color,
+  val actionFill: Color,
+  val actionPressed: Color,
+  val actionInk: Color,
+  val trayBg: Color,
+  val pillFill: Color,
+  val popoverBg: Color,
+  val popoverBorder: Color,
+  val accentChipBg: Color,
+  val accentChipInk: Color,
+  val accentChipBorder: Color,
+)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun yuerchuKeyboardColors(y: YuerchuColors) = KeyboardColors(
+  boardBg = y.surfaceSunken,
+  barBg = y.surface,
+  border = y.border,
+  borderStrong = y.borderStrong,
+  text = y.text,
+  textSecondary = y.textSecondary,
+  charFill = y.surface,
+  charPressed = y.surfaceMuted,
+  charInk = y.text,
+  charBorder = y.border,
+  fnFill = y.surfaceMuted,
+  fnPressed = y.border,
+  fnInk = y.textSecondary,
+  fnBorder = y.border,
+  toneFill = y.accentSubtle,
+  tonePressed = y.accent.copy(alpha = 0.22f),
+  toneInk = y.accentStrong,
+  toneBorder = y.accent.copy(alpha = 0.24f),
+  actionFill = y.ink,
+  actionPressed = y.inkActive,
+  actionInk = y.inkFg,
+  trayBg = y.surfaceInset,
+  pillFill = y.surfaceMuted,
+  popoverBg = y.surface,
+  popoverBorder = y.borderStrong,
+  accentChipBg = y.accentSubtle,
+  accentChipInk = y.accentStrong,
+  accentChipBorder = y.accent.copy(alpha = 0.25f),
+)
+
+private fun dynamicKeyboardColors(cs: ColorScheme) = KeyboardColors(
+  boardBg = cs.surfaceContainer,
+  barBg = cs.surfaceContainerLow,
+  border = cs.outlineVariant,
+  borderStrong = cs.outline,
+  text = cs.onSurface,
+  textSecondary = cs.onSurfaceVariant,
+  charFill = cs.surfaceBright,
+  charPressed = cs.surfaceContainerHighest,
+  charInk = cs.onSurface,
+  charBorder = cs.outlineVariant,
+  fnFill = cs.secondaryContainer,
+  fnPressed = lerpColor(cs.secondaryContainer, cs.onSecondaryContainer, 0.14f),
+  fnInk = cs.onSecondaryContainer,
+  fnBorder = cs.outlineVariant,
+  toneFill = cs.tertiaryContainer,
+  tonePressed = lerpColor(cs.tertiaryContainer, cs.onTertiaryContainer, 0.16f),
+  toneInk = cs.onTertiaryContainer,
+  toneBorder = cs.onTertiaryContainer.copy(alpha = 0.22f),
+  actionFill = cs.primary,
+  actionPressed = lerpColor(cs.primary, cs.onPrimary, 0.16f),
+  actionInk = cs.onPrimary,
+  trayBg = cs.surfaceContainerHigh,
+  pillFill = cs.surfaceContainerHighest,
+  popoverBg = cs.surfaceContainerHigh,
+  popoverBorder = cs.outlineVariant,
+  accentChipBg = cs.primaryContainer,
+  accentChipInk = cs.onPrimaryContainer,
+  accentChipBorder = cs.onPrimaryContainer.copy(alpha = 0.22f),
+)
+
+internal val LocalKeyboardColors = staticCompositionLocalOf { yuerchuKeyboardColors(YuerchuLightColors) }
+
 @Composable
 fun ImeTheme(
   imeWindow: Window? = null,
@@ -250,17 +314,38 @@ fun ImeTheme(
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
   }
-  val colors = when {
-    appearance.keyboardPalette == KeyboardPalette.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-      if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    else -> yuerchuKeyboardColorScheme(dark)
+  val yuerchu = if (dark) YuerchuDarkColors else YuerchuLightColors
+  val useDynamic = appearance.keyboardPalette == KeyboardPalette.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+  val materialColors = when {
+    useDynamic -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    dark -> darkColorScheme(
+      primary = yuerchu.ink,
+      onPrimary = yuerchu.inkFg,
+      background = yuerchu.background,
+      surface = yuerchu.surface,
+      onSurface = yuerchu.text,
+      onSurfaceVariant = yuerchu.textSecondary,
+      outlineVariant = yuerchu.border,
+    )
+    else -> lightColorScheme(
+      primary = yuerchu.ink,
+      onPrimary = yuerchu.inkFg,
+      background = yuerchu.background,
+      surface = yuerchu.surface,
+      onSurface = yuerchu.text,
+      onSurfaceVariant = yuerchu.textSecondary,
+      outlineVariant = yuerchu.border,
+    )
   }
-  val navColor = colors.surfaceContainer.toArgb()
+  val kbColors = if (useDynamic) dynamicKeyboardColors(materialColors) else yuerchuKeyboardColors(yuerchu)
+  val navColor = kbColors.boardBg.toArgb()
   LaunchedEffect(imeWindow, navColor, dark, syncKey) {
     applyImmersiveNavigationBar(imeWindow, navColor, dark)
   }
   YuerchuTheme(darkTheme = dark, reducedMotion = appearance.reducedMotion) {
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content)
+    MaterialTheme(colorScheme = materialColors) {
+      CompositionLocalProvider(LocalKeyboardColors provides kbColors, content = content)
+    }
   }
 }
 
@@ -376,23 +461,26 @@ fun KeyboardScreen(state: KeyboardState, actions: KeyboardActions) {
   val baseRow = (if (landscape) 40.dp else 52.dp) * (state.keyboardHeightPercent.coerceIn(85, 120) / 100f)
   val rowHeight = baseRow * FULL_ROWS / layerRows.size
   var viewWidth by remember { mutableStateOf(0f) }
+  val kb = LocalKeyboardColors.current
   // Everything on the keyboard is drawn at 500.
   val text = LocalTextStyle.current.merge(TextStyle(fontFamily = state.font, fontWeight = FontWeight.Medium))
   CompositionLocalProvider(LocalTextStyle provides text) {
   Box(
     Modifier
       .fillMaxWidth()
-      .background(MaterialTheme.colorScheme.surfaceContainer)
+      .background(kb.boardBg)
       .onGloballyPositioned { viewWidth = it.size.width.toFloat() }
       .navigationBarsPadding(),
   ) {
-    // A panel and the keys cross-fade, the one arriving growing in slightly.
+    // Crisp 1dp top hairline framing the keyboard surface (DESIGN.md §4.5).
+    HorizontalDivider(Modifier.align(Alignment.TopCenter), thickness = 1.dp, color = kb.border)
+    // A panel and the keys cross-fade, the one arriving growing in subtly.
     // Both are the same height, so nothing above moves while they do.
-    val panelIn = fadeIn(defaultEffects()) + scaleIn(defaultSpatial(), initialScale = 0.94f)
+    val panelIn = fadeIn(defaultEffects()) + scaleIn(defaultSpatial(), initialScale = 0.96f)
     val panelOut = fadeOut(fastEffects())
     AnimatedContent(
       state.panel,
-      Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+      Modifier.fillMaxWidth().padding(top = 1.dp),
       transitionSpec = { panelIn togetherWith panelOut },
       label = "panel",
     ) { panel ->
@@ -400,7 +488,7 @@ fun KeyboardScreen(state: KeyboardState, actions: KeyboardActions) {
         if (panel != null) {
           PanelBar(panel, state, actions)
           // As tall as the keys it replaces, so opening it moves nothing above.
-          Box(Modifier.fillMaxWidth().height(rowHeight * layerRows.size)) {
+          Box(Modifier.fillMaxWidth().height(rowHeight * layerRows.size).padding(horizontal = 3.dp, vertical = 3.dp)) {
             when (panel) {
               Panel.EDIT -> EditPanel(state, actions)
               Panel.CLIPBOARD -> ClipboardPanel(state, actions)
@@ -417,7 +505,12 @@ fun KeyboardScreen(state: KeyboardState, actions: KeyboardActions) {
           // its preview and its menu, and must not record a scaled position.
           val layerIn = rememberAppear(state.layer)
           key(state.layer) {
-            Column(Modifier.fillMaxWidth().popIn(layerIn, TransformOrigin.Center, from = 1f)) {
+            Column(
+              Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp, vertical = 3.dp)
+                .popIn(layerIn, TransformOrigin.Center, from = 1f),
+            ) {
               if (state.layer == Layer.NUMBER) {
                 NumberPad(rowHeight, state, actions, viewWidth)
               } else {
@@ -440,10 +533,16 @@ fun KeyboardScreen(state: KeyboardState, actions: KeyboardActions) {
 
 @Composable
 private fun CandidateBar(state: KeyboardState, actions: KeyboardActions) {
+  val kb = LocalKeyboardColors.current
   val frame = state.frame
   val preedit = frame?.preeditText.orEmpty()
   val hasPreeditLine = preedit.isNotEmpty() || frame?.candidates?.isNotEmpty() == true
-  Column(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT)) {
+  Column(
+    Modifier
+      .fillMaxWidth()
+      .background(kb.barBg)
+      .heightIn(min = BAR_HEIGHT),
+  ) {
     // What is being typed is drawn here and never put in the field
     // (OutcomeApplier says why). The line is there whenever candidates are, so
     // they sit at one height whether a word is being typed or predicted.
@@ -454,7 +553,7 @@ private fun CandidateBar(state: KeyboardState, actions: KeyboardActions) {
         // and the text scales with the system font size while a dp box would not.
         Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp),
         fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = kb.textSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -468,7 +567,7 @@ private fun CandidateBar(state: KeyboardState, actions: KeyboardActions) {
     }
     // The tools rise back in once a word is done; candidates, and anything
     // else a key produces, are there at once. What leaves goes at once too.
-    val toolsIn = fadeIn(defaultEffects()) + slideInVertically(defaultSpatial()) { it / 3 }
+    val toolsIn = fadeIn(defaultEffects()) + slideInVertically(defaultSpatial()) { it / 4 }
     AnimatedContent(
       mode,
       Modifier.fillMaxWidth().height(if (hasPreeditLine) 38.dp else BAR_HEIGHT),
@@ -483,7 +582,7 @@ private fun CandidateBar(state: KeyboardState, actions: KeyboardActions) {
             frame?.notice.orEmpty(),
             Modifier.weight(1f).padding(horizontal = 12.dp),
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = kb.textSecondary,
           )
           BarMode.CANDIDATES -> if (frame != null) Candidates(frame, actions)
           BarMode.TYPING -> Spacer(Modifier.weight(1f))
@@ -494,6 +593,7 @@ private fun CandidateBar(state: KeyboardState, actions: KeyboardActions) {
         }
       }
     }
+    HorizontalDivider(thickness = 1.dp, color = kb.border)
   }
 }
 
@@ -501,12 +601,13 @@ private enum class BarMode { NOTICE, CANDIDATES, TYPING, TOOLS }
 
 @Composable
 private fun RowScope.Candidates(frame: Frame, actions: KeyboardActions) {
+  val kb = LocalKeyboardColors.current
   val listState = rememberLazyListState()
   LaunchedEffect(frame.preeditText, frame.candidates.firstOrNull()?.text, frame.page) {
     listState.scrollToItem(0)
   }
   LazyRow(
-    Modifier.weight(1f).fillMaxHeight(),
+    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 4.dp),
     state = listState,
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -514,17 +615,27 @@ private fun RowScope.Candidates(frame: Frame, actions: KeyboardActions) {
       val highlighted = index == frame.highlight
       Box(
         Modifier
+          .padding(horizontal = 2.dp, vertical = 4.dp)
           .fillMaxHeight()
           .widthIn(min = 38.dp)
+          .then(
+            if (highlighted) {
+              Modifier
+                .background(kb.pillFill, RoundedCornerShape(KEY_CORNER))
+                .border(1.dp, kb.border, RoundedCornerShape(KEY_CORNER))
+            } else {
+              Modifier
+            },
+          )
           .clickable { actions.onChoose(index) }
           .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(
           candidate.text,
-          fontSize = 19.sp,
-          fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
-          color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          fontSize = 18.sp,
+          fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+          color = kb.text,
         )
       }
     }
@@ -538,43 +649,41 @@ private fun RowScope.Candidates(frame: Frame, actions: KeyboardActions) {
 
 @Composable
 internal fun BarButton(label: String, onClick: () -> Unit) {
+  val kb = LocalKeyboardColors.current
   Box(
     Modifier.size(44.dp).clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(label, fontSize = 22.sp, color = kb.textSecondary)
   }
 }
 
-/** `active` draws it in the accent colour: a switch that is on. */
+/** `active` switches the button to solid Ink (`ink` / `inkFg`) with fixed `10dp` corners. */
 @Composable
 internal fun BarButton(icon: Int, description: String, active: Boolean = false, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  // Turning on fills it and morphs the circle into a rounded square, the
-  // Expressive toggle; the fill fades from its own colour, not from black.
+  val kb = LocalKeyboardColors.current
   val fill by animateColorAsState(
-    if (active) colors.primaryContainer else colors.primaryContainer.copy(alpha = 0f),
-    defaultEffects(),
+    if (active) kb.actionFill else kb.actionFill.copy(alpha = 0f),
+    fastEffects(),
     label = "toggle fill",
   )
   val tint by animateColorAsState(
-    if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
-    defaultEffects(),
+    if (active) kb.actionInk else kb.textSecondary,
+    fastEffects(),
     label = "toggle ink",
   )
-  val corner by animateDpAsState(if (active) 12.dp else 18.dp, defaultSpatial(), label = "toggle corner")
   Box(
     Modifier.size(44.dp).clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
     Box(
-      Modifier.size(36.dp).background(fill, RoundedCornerShape(corner)),
+      Modifier.size(34.dp).background(fill, RoundedCornerShape(KEY_CORNER)),
       contentAlignment = Alignment.Center,
     ) {
       Icon(
         painterResource(icon),
         contentDescription = description,
-        Modifier.size(22.dp),
+        Modifier.size(20.dp),
         tint = tint,
       )
     }
@@ -623,21 +732,23 @@ private fun NumberSymbolColumn(
 ) {
   val listState = rememberLazyListState()
   val view = LocalView.current
-  val colors = MaterialTheme.colorScheme
-  val ink = colors.onSecondaryContainer
+  val kb = LocalKeyboardColors.current
+  val ink = kb.fnInk
   val itemHeight = rowHeight * 3f / 4.6f
   Surface(
     modifier.padding(horizontal = 2.5.dp, vertical = 3.dp),
-    shape = RoundedCornerShape(12.dp),
-    color = colors.secondaryContainer,
+    shape = RoundedCornerShape(KEY_CORNER),
+    color = kb.trayBg,
     contentColor = ink,
+    border = BorderStroke(1.dp, kb.border),
+    shadowElevation = 0.dp,
   ) {
     Box(Modifier.fillMaxSize()) {
       LazyColumn(Modifier.fillMaxSize(), state = listState) {
         itemsIndexed(NUMBER_SYMBOLS, key = { _, it -> (it.action as KeyAction.Text).text }) { index, spec ->
           val interaction = remember { MutableInteractionSource() }
           val pressed by interaction.collectIsPressedAsState()
-          val pressTint = if (pressed) ink.copy(alpha = 0.14f) else Color.Transparent
+          val pressTint = if (pressed) kb.fnPressed else Color.Transparent
           Box(
             Modifier
               .fillMaxWidth()
@@ -658,8 +769,8 @@ private fun NumberSymbolColumn(
             if (index > 0) {
               HorizontalDivider(
                 Modifier.align(Alignment.TopCenter).padding(horizontal = 10.dp),
-                thickness = 0.5.dp,
-                color = ink.copy(alpha = 0.12f),
+                thickness = 1.dp,
+                color = kb.border,
               )
             }
           }
@@ -679,7 +790,7 @@ private fun BoxScope.ColumnScrollThumb(listState: LazyListState) {
   val range = (total - visible).coerceAtLeast(1)
   val t = first.toFloat() / range
   val thumbFrac = visible.toFloat() / total
-  val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+  val color = LocalKeyboardColors.current.textSecondary.copy(alpha = 0.35f)
   Canvas(
     Modifier
       .align(Alignment.CenterEnd)
@@ -730,12 +841,36 @@ private fun KeyBody(
   val swipeLeftPx = with(density) { 28.dp.toPx() }
   val flickUpPx = with(density) { 24.dp.toPx() }
   val role = roleOf(spec, state)
-  val colors = MaterialTheme.colorScheme
-  val (fill, ink) = when (role) {
-    Role.CHARACTER -> colors.surfaceBright to colors.onSurface
-    Role.TONE -> colors.tertiaryContainer to colors.onTertiaryContainer
-    Role.FUNCTION -> colors.secondaryContainer to colors.onSecondaryContainer
-    Role.ACTION -> colors.primary to colors.onPrimary
+  val kb = LocalKeyboardColors.current
+  val fill: Color
+  val pressedFill: Color
+  val ink: Color
+  val borderColor: Color
+  when (role) {
+    Role.CHARACTER -> {
+      fill = kb.charFill
+      pressedFill = kb.charPressed
+      ink = kb.charInk
+      borderColor = kb.charBorder
+    }
+    Role.TONE -> {
+      fill = kb.toneFill
+      pressedFill = kb.tonePressed
+      ink = kb.toneInk
+      borderColor = kb.toneBorder
+    }
+    Role.FUNCTION -> {
+      fill = kb.fnFill
+      pressedFill = kb.fnPressed
+      ink = kb.fnInk
+      borderColor = kb.fnBorder
+    }
+    Role.ACTION -> {
+      fill = kb.actionFill
+      pressedFill = kb.actionPressed
+      ink = kb.actionInk
+      borderColor = Color.Transparent
+    }
   }
   val gesture = if (tapOnly) {
     Modifier.clickable(interactionSource = interaction, indication = null) {
@@ -907,13 +1042,19 @@ private fun KeyBody(
       .onGloballyPositioned { bounds = it.boundsInRoot() }
       .then(gesture),
   ) {
-    val (color, corner) = keyLook(if (tapOnly) clickPressed else pressed, fill, ink)
+    val (color, scale) = keyLook(if (tapOnly) clickPressed else pressed, fill, pressedFill)
     Surface(
-      Modifier.fillMaxSize(),
-      shape = RoundedCornerShape(corner),
+      Modifier
+        .fillMaxSize()
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        },
+      shape = RoundedCornerShape(KEY_CORNER),
       color = color,
       contentColor = ink,
-      shadowElevation = if (role == Role.CHARACTER) 1.dp else 0.dp,
+      border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
+      shadowElevation = 0.dp,
     ) {
       Box(contentAlignment = Alignment.Center) {
         // What a key says can change under it (Shift, caps lock, 中/英, 无痕):
@@ -970,23 +1111,26 @@ private fun previewOf(spec: KeySpec, state: KeyboardState, bounds: Rect): KeyPre
 
 @Composable
 private fun PreviewOverlay(preview: KeyPreview) {
+  val kb = LocalKeyboardColors.current
   val density = LocalDensity.current
   val width = with(density) { (preview.right - preview.left).toDp() } + 12.dp
   val height = 64.dp
   val left = preview.left - with(density) { 6.dp.toPx() }
   // Resting on the key's upper half, so it reads as the key lifted.
   val top = preview.top - with(density) { (height - 20.dp).toPx() }
-  // Lifts out of the key: grows up from where the key is. It goes at once on
-  // release — a fading preview trails behind fast typing.
+  // Lifts out of the key: grows up subtly from where the key is. It goes at
+  // once on release — a fading preview trails behind fast typing.
   val appear = rememberAppear(preview)
   Surface(
     Modifier
       .offset { IntOffset(left.toInt(), top.toInt()) }
       .size(width, height)
-      .popIn(appear, TransformOrigin(0.5f, 1f), from = 0.7f),
-    shape = RoundedCornerShape(12.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    shadowElevation = 6.dp,
+      .popIn(appear, TransformOrigin(0.5f, 1f), from = 0.92f),
+    shape = RoundedCornerShape(14.dp),
+    color = kb.popoverBg,
+    contentColor = kb.text,
+    border = BorderStroke(1.dp, kb.popoverBorder),
+    shadowElevation = 3.dp,
   ) {
     Box(Modifier.padding(bottom = 18.dp), contentAlignment = Alignment.Center) {
       Text(preview.label, fontSize = if (preview.label.length > 2) 20.sp else 28.sp)
@@ -996,21 +1140,15 @@ private fun PreviewOverlay(preview: KeyPreview) {
 
 @Composable
 private fun MenuOverlay(menu: OpenMenu, state: KeyboardState) {
+  val kb = LocalKeyboardColors.current
   val density = LocalDensity.current
   val g = menu.geometry
-  val colors = MaterialTheme.colorScheme
   val top = g.bottom - g.rows * g.itemHeight
   val itemSize = Modifier.size(with(density) { g.itemWidth.toDp() }, with(density) { g.itemHeight.toDp() })
   // Fades in without growing: which item the finger picks is decided against
   // where the items finally sit (MenuGeometry.indexAt), so they are drawn
-  // there from the first frame — scaled in, the item under the finger for
-  // the first few frames was not the one a release would type.
+  // there from the first frame.
   val appear = rememberAppear(Unit)
-  // The highlight is the only sign of what a release types: the finger is on
-  // the key below the menu and picks the nearest item sideways. So it is on
-  // the chosen item from the frame the choice changes — it once sprang there
-  // and a quick release typed an item it had not reached — and only its size
-  // moves, a small pop in place.
   val highlighted = menu.highlight
   Surface(
     Modifier
@@ -1018,8 +1156,10 @@ private fun MenuOverlay(menu: OpenMenu, state: KeyboardState) {
       .size(with(density) { (g.columns * g.itemWidth).toDp() }, with(density) { (g.rows * g.itemHeight).toDp() })
       .popIn(appear, TransformOrigin.Center, from = 1f),
     shape = RoundedCornerShape(14.dp),
-    color = colors.surfaceContainerHighest,
-    shadowElevation = 6.dp,
+    color = kb.popoverBg,
+    contentColor = kb.text,
+    border = BorderStroke(1.dp, kb.popoverBorder),
+    shadowElevation = 3.dp,
   ) {
     Box {
       if (highlighted >= 0) {
@@ -1031,18 +1171,18 @@ private fun MenuOverlay(menu: OpenMenu, state: KeyboardState) {
               .then(itemSize)
               .padding(3.dp)
               .graphicsLayer {
-                val scale = 0.9f + 0.1f * pop.value
+                val scale = 0.96f + 0.04f * pop.value
                 scaleX = scale
                 scaleY = scale
               }
-              .background(colors.primary, RoundedCornerShape(10.dp)),
+              .background(kb.actionFill, RoundedCornerShape(KEY_CORNER)),
           )
         }
       }
       menu.items.forEachIndexed { index, item ->
         val x = g.itemLeft(index) - g.left
         val y = g.itemTop(index) - top
-        val ink = if (index == highlighted) colors.onPrimary else colors.onSurface
+        val ink = if (index == highlighted) kb.actionInk else kb.text
         Box(
           Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.then(itemSize),
           contentAlignment = Alignment.Center,

@@ -31,6 +31,6 @@ dependencies {
     api("androidx.compose.ui:ui")
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.animation:animation")
-    api("androidx.compose.material3:material3:1.5.0-alpha18")
+    api("androidx.compose.material3:material3")
     testImplementation("junit:junit:4.13.2")
 }

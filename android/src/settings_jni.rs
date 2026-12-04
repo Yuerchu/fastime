@@ -197,3 +197,34 @@ pub extern "system" fn Java_cn_yuxiaoqiu_fastime_data_SettingsBridge_nativeClear
         settings::clear_hints(root).map_err(|e| fail(IO, e))
     })
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_data_SettingsBridge_nativeExportLearnDir(
+    mut env: JNIEnv,
+    _class: JClass,
+    data_dir: JString,
+    out_dir: JString,
+) -> jstring {
+    guard(&mut env, null_mut(), |env| {
+        let root = string(env, &data_dir)?;
+        let out = string(env, &out_dir)?;
+        let summary = settings::export_learn_dir(root, out).map_err(|e| fail(IO, e))?;
+        json_out(env, &summary)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_yuxiaoqiu_fastime_data_SettingsBridge_nativeImportLearnDir(
+    mut env: JNIEnv,
+    _class: JClass,
+    data_dir: JString,
+    src_dir: JString,
+    replace: jboolean,
+) -> jstring {
+    guard(&mut env, null_mut(), |env| {
+        let root = string(env, &data_dir)?;
+        let src = string(env, &src_dir)?;
+        let summary = settings::import_learn_dir(root, src, replace != JNI_FALSE).map_err(|e| fail(IO, e))?;
+        json_out(env, &summary)
+    })
+}

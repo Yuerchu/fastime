@@ -25,6 +25,8 @@ internal object SettingsBridge {
     @JvmStatic external fun nativeForgetAll(dataDir: String)
     @JvmStatic external fun nativeHintsStatus(dataDir: String): String
     @JvmStatic external fun nativeClearHints(dataDir: String)
+    @JvmStatic external fun nativeExportLearnDir(dataDir: String, outDir: String): String
+    @JvmStatic external fun nativeImportLearnDir(dataDir: String, srcDir: String, replace: Boolean): String
 }
 
 @Serializable
@@ -93,4 +95,11 @@ data class LearnedSummaryDto(
 data class HintsStatusDto(
     val count: Int = 0,
     val sample: List<String> = emptyList(),
+)
+
+@Serializable
+data class LearnTransferSummaryDto(
+    val words: Int = 0,
+    val weights: Int = 0,
+    val choices: Int = 0,
 )
