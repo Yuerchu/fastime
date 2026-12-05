@@ -4,12 +4,12 @@
 //! Framing is a four-byte little-endian length followed by JSON. Every
 //! `ClientMessage` has exactly one reply, so the text service can be a plain
 //! blocking client on the application's UI thread. The structures carry no
-//! `deny_unknown_fields`: an application that loaded last month's DLL keeps
-//! talking to a newer host, and a message shape a peer does not understand is
-//! answered by [`ServerMessage::Error`] rather than a parse failure. Adding a
-//! variant is a compatible change; changing the meaning of one is what
-//! [`PROTOCOL_VERSION`] is for — a text service whose `Hello` is refused
-//! passes every key through and tries again later, never guessing.
+//! `deny_unknown_fields`: an application that loaded an older DLL keeps
+//! talking to a newer host across upgrades without restarting, and the host
+//! negotiates down to the client's protocol version for anything in
+//! [`MIN_SUPPORTED_PROTOCOL_VERSION`]..=[`PROTOCOL_VERSION`]. A version
+//! outside that range is refused at `Hello` with [`ErrorCode::VersionMismatch`]
+//! so the text service passes keys through rather than guessing.
 
 pub mod codec;
 mod messages;
@@ -17,18 +17,21 @@ mod messages;
 pub use codec::{CodecError, MAX_FRAME, read_message, write_message};
 pub use messages::*;
 
-/// Bumped when a message changes meaning. A mismatch ends the conversation at
-/// `Hello`.
+/// Oldest wire protocol the host still negotiates with in-memory TSF DLLs left
+/// loaded by applications that have not restarted since an upgrade.
+pub const MIN_SUPPORTED_PROTOCOL_VERSION: u32 = 1;
+
+/// Current wire protocol version. The host negotiates capabilities per client
+/// for `MIN_SUPPORTED_PROTOCOL_VERSION..=PROTOCOL_VERSION`:
 ///
-/// 2: `Scheme::Grid`. Adding an enum value is not a compatible change here —
-/// `Scheme` has no catch-all variant, so an older DLL fails to parse the
-/// `Welcome` that names it rather than quietly typing pinyin.
+/// 2: `Scheme::Grid`. Older (v1) clients cannot deserialize `Scheme::Grid`, so
+/// the host maps it to `Scheme::Pinyin` in `Welcome` for v1 sessions.
 ///
 /// 3: prediction. `Frame::predicting` changes which keys the text service
 /// must eat while nothing is composed (Up, Down, Tab and Esc act on the
-/// list), and `Dismiss` is how it says it let a key go past one. An older
-/// DLL would eat none of those and never dismiss, leaving a list on screen
-/// that nothing can reach or close.
+/// list), and `Dismiss` is how it says it let a key go past one. The host
+/// disables prediction for v1/v2 sessions so older DLLs are never shown a
+/// list they cannot reach or close.
 pub const PROTOCOL_VERSION: u32 = 3;
 
 /// The named pipe the host listens on, per Windows login session so a remote
@@ -36,6 +39,14 @@ pub const PROTOCOL_VERSION: u32 = 3;
 /// Both ends compute it from `ProcessIdToSessionId` on their own pid.
 pub fn pipe_name(session_id: u32) -> String {
     format!(r"\\.\pipe\fastime-s{session_id}")
+}
+
+/// Legacy named pipe used before the FastIME rebrand (`meridian-ime-s<id>`).
+/// The host listens on this alongside [`pipe_name`] so already-running
+/// applications that still have `meridian_ime_tsf-*.dll` loaded keep typing
+/// after an upgrade without restarting or signing out.
+pub fn legacy_pipe_name(session_id: u32) -> String {
+    format!(r"\\.\pipe\meridian-ime-s{session_id}")
 }
 
 #[cfg(test)]
@@ -46,6 +57,8 @@ mod tests {
     fn pipe_name_is_per_session() {
         assert_eq!(pipe_name(1), r"\\.\pipe\fastime-s1");
         assert_ne!(pipe_name(1), pipe_name(2));
+        assert_eq!(legacy_pipe_name(1), r"\\.\pipe\meridian-ime-s1");
+        assert_ne!(legacy_pipe_name(1), pipe_name(1));
     }
 }
 

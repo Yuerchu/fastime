@@ -1,6 +1,8 @@
 //! Wiring: arguments, data directory, engine, threads, the message loop.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -9,7 +11,7 @@ use fastime_host::data::{
     Change, SharedScorer, Watch, apply_forgets, apply_merges, build_engine, input_scheme, load_config, load_hints,
     load_scorer, open_learner,
 };
-use fastime_proto::{ClientKind, ClientMessage, ServerMessage, pipe_name};
+use fastime_proto::{ClientKind, ClientMessage, ServerMessage, legacy_pipe_name, pipe_name};
 use fastime_session::{Router, RouterConfig};
 
 use crate::ipc::{PipeListener, session_id};
@@ -70,7 +72,9 @@ pub fn run(args: Vec<String>) -> i32 {
 
     crate::ui::set_process_dpi_awareness();
 
-    let pipe = pipe.unwrap_or_else(|| pipe_name(session_id::current()));
+    let custom_pipe = pipe.is_some();
+    let current_session = session_id::current();
+    let pipe = pipe.unwrap_or_else(|| pipe_name(current_session));
     let listener = match PipeListener::bind(&pipe) {
         Ok(l) => l,
         Err(e) => {
@@ -81,6 +85,22 @@ pub fn run(args: Vec<String>) -> i32 {
     };
     tracing::info!(pipe = %pipe, "listening");
 
+    let legacy_listener = if !custom_pipe {
+        let legacy_pipe = legacy_pipe_name(current_session);
+        match PipeListener::bind(&legacy_pipe) {
+            Ok(l) => {
+                tracing::info!(pipe = %legacy_pipe, "listening on legacy compatibility pipe");
+                Some(l)
+            }
+            Err(e) => {
+                tracing::warn!(pipe = %legacy_pipe, error = %e, "legacy compatibility pipe unavailable");
+                None
+            }
+        }
+    } else {
+        None
+    };
+
     let learner = open_learner(&dirs);
     let mut scorer = load_scorer(&dirs, fastime_lm::Platform::Desktop);
     let (engine, names) = build_engine(&dirs, learner.as_ref(), scorer.as_ref());
@@ -90,7 +110,11 @@ pub fn run(args: Vec<String>) -> i32 {
 
     let (work_tx, work_rx) = mpsc::channel::<Work>();
     let ui = UiHandle::start();
-    spawn_acceptor(listener, work_tx.clone());
+    let next_conn = Arc::new(AtomicU64::new(1));
+    spawn_acceptor("accept", listener, work_tx.clone(), Arc::clone(&next_conn));
+    if let Some(legacy) = legacy_listener {
+        spawn_acceptor("accept-legacy", legacy, work_tx.clone(), Arc::clone(&next_conn));
+    }
 
     let code = serve(&dirs, &mut router, &mut scorer, work_rx, &ui);
     router.flush();
@@ -99,16 +123,14 @@ pub fn run(args: Vec<String>) -> i32 {
     code
 }
 
-fn spawn_acceptor(mut listener: PipeListener, work_tx: Sender<Work>) {
+fn spawn_acceptor(thread_name: &str, mut listener: PipeListener, work_tx: Sender<Work>, next_conn: Arc<AtomicU64>) {
     std::thread::Builder::new()
-        .name("accept".into())
+        .name(thread_name.into())
         .spawn(move || {
-            let mut next_conn: u64 = 1;
             loop {
                 match listener.accept() {
                     Ok(file) => {
-                        let conn = next_conn;
-                        next_conn += 1;
+                        let conn = next_conn.fetch_add(1, Ordering::Relaxed);
                         let tx = work_tx.clone();
                         if std::thread::Builder::new()
                             .name(format!("conn-{conn}"))
@@ -267,4 +289,78 @@ fn reload_dictionaries(dirs: &ImeDirs, router: &mut Router, scorer: Option<&Shar
     router.replace_engine(engine);
     router.set_status_info(dirs.root.to_string_lossy().into_owned(), names);
     tracing::info!("dictionaries reloaded");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    use fastime_proto::{ClientKind, ClientMessage, PROTOCOL_VERSION, Profile, ServerMessage};
+
+    use super::*;
+
+    #[test]
+    fn primary_and_legacy_acceptors_assign_distinct_connection_ids() {
+        let pid = std::process::id();
+        let primary_name = format!(r"\\.\pipe\fastime-dual-primary-{pid}");
+        let legacy_name = format!(r"\\.\pipe\fastime-dual-legacy-{pid}");
+        let primary = PipeListener::bind(&primary_name).unwrap();
+        let legacy = PipeListener::bind(&legacy_name).unwrap();
+
+        let (work_tx, work_rx) = mpsc::channel::<Work>();
+        let next_conn = Arc::new(AtomicU64::new(1));
+        spawn_acceptor("accept-test-primary", primary, work_tx.clone(), Arc::clone(&next_conn));
+        spawn_acceptor("accept-test-legacy", legacy, work_tx, next_conn);
+
+        let connect_and_hello = |name: String, version: u32| {
+            std::thread::spawn(move || {
+                let mut f = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .share_mode(0)
+                    .open(&name)
+                    .unwrap();
+                let hello = ClientMessage::Hello {
+                    version,
+                    kind: ClientKind::Ime,
+                    session_id: 1,
+                    profile: Profile::PinyinSimplified,
+                    app_name: Some("test.exe".into()),
+                    pid: 1,
+                };
+                fastime_proto::write_message(&mut f, &hello).unwrap();
+                let reply: ServerMessage = fastime_proto::read_message(&mut f).unwrap().unwrap();
+                assert!(matches!(reply, ServerMessage::Ack));
+            })
+        };
+
+        let c1 = connect_and_hello(primary_name, PROTOCOL_VERSION);
+        let c2 = connect_and_hello(legacy_name, 1);
+
+        let mut seen_conns = Vec::new();
+        let mut seen_versions = Vec::new();
+        while seen_conns.len() < 2 {
+            match work_rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+                Work::Message { conn, msg, reply } => {
+                    if let ClientMessage::Hello { version, .. } = msg {
+                        seen_conns.push(conn);
+                        seen_versions.push(version);
+                    }
+                    let _ = reply.send(ServerMessage::Ack);
+                }
+                Work::Gone { .. } => {}
+            }
+        }
+        c1.join().unwrap();
+        c2.join().unwrap();
+
+        seen_conns.sort_unstable();
+        seen_versions.sort_unstable();
+        assert_eq!(
+            seen_conns,
+            vec![1, 2],
+            "primary and legacy pipes must not reuse conn ids"
+        );
+        assert_eq!(seen_versions, vec![1, PROTOCOL_VERSION]);
+    }
 }

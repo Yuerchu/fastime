@@ -56,26 +56,28 @@ fn key(session_id: u64, ch: char) -> ClientMessage {
 }
 
 #[test]
-fn hello_with_the_wrong_version_is_refused() {
+fn hello_outside_supported_protocol_range_is_refused() {
     let (_d, mut r) = router();
-    let reply = r.handle(
-        1,
-        ClientMessage::Hello {
-            version: PROTOCOL_VERSION + 1,
-            kind: ClientKind::Ime,
-            session_id: 1,
-            profile: Profile::PinyinSimplified,
-            app_name: None,
-            pid: 1,
-        },
-    );
-    assert!(matches!(
-        reply,
-        ServerMessage::Error {
-            code: ErrorCode::VersionMismatch,
-            ..
-        }
-    ));
+    for bad_version in [0, PROTOCOL_VERSION + 1] {
+        let reply = r.handle(
+            1,
+            ClientMessage::Hello {
+                version: bad_version,
+                kind: ClientKind::Ime,
+                session_id: 1,
+                profile: Profile::PinyinSimplified,
+                app_name: None,
+                pid: 1,
+            },
+        );
+        assert!(matches!(
+            reply,
+            ServerMessage::Error {
+                code: ErrorCode::VersionMismatch,
+                ..
+            }
+        ));
+    }
     assert_eq!(r.session_count(), 0);
     // A key on a session that never said hello is an error, not a panic.
     assert!(matches!(
@@ -85,6 +87,95 @@ fn hello_with_the_wrong_version_is_refused() {
             ..
         }
     ));
+}
+
+#[test]
+fn older_protocol_clients_negotiate_down_instead_of_breaking_in_place() {
+    let (_d, mut r) = router();
+    r.set_config(RouterConfig {
+        scheme: fastime_engine::InputScheme::Grid,
+        prediction: true,
+        ..Default::default()
+    });
+
+    // v1 client: Grid is clamped to Pinyin in Welcome, and prediction stays off
+    // (including across a later config reload).
+    match r.handle(
+        1,
+        ClientMessage::Hello {
+            version: 1,
+            kind: ClientKind::Ime,
+            session_id: 1,
+            profile: Profile::PinyinSimplified,
+            app_name: Some("chrome.exe".into()),
+            pid: 100,
+        },
+    ) {
+        ServerMessage::Welcome { version, settings } => {
+            assert_eq!(version, 1);
+            assert_eq!(settings.scheme, Scheme::Pinyin);
+        }
+        other => panic!("{other:?}"),
+    }
+
+    // v2 client: Grid is allowed in Welcome, but prediction stays off because
+    // v2 DLLs neither eat prediction keys nor send Dismiss.
+    match r.handle(
+        2,
+        ClientMessage::Hello {
+            version: 2,
+            kind: ClientKind::Ime,
+            session_id: 1,
+            profile: Profile::PinyinSimplified,
+            app_name: Some("feishu.exe".into()),
+            pid: 200,
+        },
+    ) {
+        ServerMessage::Welcome { version, settings } => {
+            assert_eq!(version, 2);
+            assert_eq!(settings.scheme, Scheme::Grid);
+        }
+        other => panic!("{other:?}"),
+    }
+
+    // Reloading config must not re-enable prediction for the v1 session.
+    r.set_config(RouterConfig {
+        scheme: fastime_engine::InputScheme::Pinyin,
+        prediction: true,
+        ..Default::default()
+    });
+
+    r.handle(1, key(1, 'n'));
+    r.handle(1, key(1, 'i'));
+    let space = ClientMessage::Key {
+        session_id: 1,
+        event: KeyEvent {
+            vk: 0x20,
+            ch: Some(' '),
+            mods: Modifiers::default(),
+            caps_lock: false,
+        },
+        surrounding: None,
+    };
+    match r.handle(1, space.clone()) {
+        ServerMessage::KeyResult { commit, frame, .. } => {
+            assert_eq!(commit.as_deref(), Some("你"));
+            assert!(!frame.predicting, "v1 clients must never receive prediction frames");
+            assert!(frame.is_empty());
+        }
+        other => panic!("{other:?}"),
+    }
+
+    r.handle(2, key(1, 'n'));
+    r.handle(2, key(1, 'i'));
+    match r.handle(2, space) {
+        ServerMessage::KeyResult { commit, frame, .. } => {
+            assert_eq!(commit.as_deref(), Some("你"));
+            assert!(!frame.predicting, "v2 clients must never receive prediction frames");
+            assert!(frame.is_empty());
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]
