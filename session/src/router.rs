@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 
 use fastime_engine::{Engine, InputScheme, Learner};
 use fastime_proto::{
-    ClientKind, ClientMessage, ErrorCode, Frame, InputSettings, PROTOCOL_VERSION, Profile, Rect, Scheme, ServerMessage,
+    ClientKind, ClientMessage, ErrorCode, Frame, InputSettings, MIN_SUPPORTED_PROTOCOL_VERSION, PROTOCOL_VERSION,
+    Profile, Rect, Scheme, ServerMessage,
 };
 
 use crate::session::{DictionaryNotice, Session, SessionConfig};
@@ -60,25 +61,31 @@ impl Default for RouterConfig {
 }
 
 impl RouterConfig {
-    fn session_config(&self, profile: Profile) -> SessionConfig {
+    fn session_config(&self, profile: Profile, protocol_version: u32) -> SessionConfig {
         // The TSF profile is the person's choice at the keyboard switcher and
         // wins over the file: the zh-TW profile always types zhuyin.
-        let scheme = match profile {
+        let mut scheme = match profile {
             Profile::ZhuyinTraditional => InputScheme::Zhuyin,
             Profile::PinyinSimplified => self.scheme,
         };
+        // Protocol v1 clients do not have `Scheme::Grid` in their wire enum.
+        if protocol_version < 2 && scheme == InputScheme::Grid {
+            scheme = InputScheme::Pinyin;
+        }
+        // Protocol v1/v2 clients do not handle prediction keys or send `Dismiss`.
+        let prediction = self.prediction && protocol_version >= 3;
         SessionConfig {
             scheme,
             page_size: self.page_size,
             full_width_punctuation: self.full_width_punctuation,
             learning: self.learning,
-            prediction: self.prediction,
+            prediction,
             english_assist: false,
         }
     }
 
-    fn input_settings(&self, profile: Profile) -> InputSettings {
-        let cfg = self.session_config(profile);
+    fn input_settings(&self, profile: Profile, protocol_version: u32) -> InputSettings {
+        let cfg = self.session_config(profile, protocol_version);
         InputSettings {
             scheme: match cfg.scheme {
                 InputScheme::Pinyin => Scheme::Pinyin,
@@ -94,6 +101,7 @@ impl RouterConfig {
 struct Entry {
     session: Session,
     profile: Profile,
+    protocol_version: u32,
     app_name: Option<String>,
     private_by_app: bool,
     last_rect: Option<Rect>,
@@ -151,7 +159,8 @@ impl Router {
     pub fn set_config(&mut self, config: RouterConfig) {
         self.config = config;
         for e in self.sessions.values_mut() {
-            e.session.set_config(self.config.session_config(e.profile));
+            e.session
+                .set_config(self.config.session_config(e.profile, e.protocol_version));
             e.private_by_app = is_private_app(&self.config, e.app_name.as_deref());
             e.session.set_private(e.private_by_app || e.session.is_private());
             e.session
@@ -215,18 +224,20 @@ impl Router {
                 app_name,
                 pid: _,
             } => {
-                if version != PROTOCOL_VERSION {
+                if !(MIN_SUPPORTED_PROTOCOL_VERSION..=PROTOCOL_VERSION).contains(&version) {
                     return ServerMessage::Error {
                         code: ErrorCode::VersionMismatch,
                         server_version: PROTOCOL_VERSION,
-                        message: format!("client speaks protocol {version}, host speaks {PROTOCOL_VERSION}"),
+                        message: format!(
+                            "client speaks protocol {version}, host supports {MIN_SUPPORTED_PROTOCOL_VERSION}..={PROTOCOL_VERSION}"
+                        ),
                     };
                 }
                 self.hellos.insert(conn, kind);
                 if kind == ClientKind::Ime {
                     let key = SessionKey { conn, session_id };
                     let private_by_app = is_private_app(&self.config, app_name.as_deref());
-                    let mut session = Session::new(self.config.session_config(profile));
+                    let mut session = Session::new(self.config.session_config(profile, version));
                     session.set_private(private_by_app);
                     session.set_hints(hints_for(&self.config, app_name.as_deref(), &self.hints));
                     self.sessions.insert(
@@ -234,6 +245,7 @@ impl Router {
                         Entry {
                             session,
                             profile,
+                            protocol_version: version,
                             app_name,
                             private_by_app,
                             last_rect: None,
@@ -241,8 +253,8 @@ impl Router {
                     );
                 }
                 ServerMessage::Welcome {
-                    version: PROTOCOL_VERSION,
-                    settings: self.config.input_settings(profile),
+                    version,
+                    settings: self.config.input_settings(profile, version),
                 }
             }
             ClientMessage::Key {
