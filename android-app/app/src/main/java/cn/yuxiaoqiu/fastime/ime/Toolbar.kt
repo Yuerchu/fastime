@@ -4,6 +4,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -15,6 +18,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +58,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -69,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import cn.yuxiaoqiu.fastime.R
+import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuTheme
 
 /**
  * What the candidate bar shows when there is nothing to choose: the tools on
@@ -125,12 +132,34 @@ internal fun RowScope.Toolbar(state: KeyboardState, actions: KeyboardActions, wi
 @Composable
 private fun PasteChip(clip: Clip, label: String, accent: Boolean, onPaste: () -> Unit) {
   val kb = LocalKeyboardColors.current
-  val fill = if (accent) kb.accentChipBg else kb.pillFill
+  val motion = YuerchuTheme.motion
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed) motion.pressScale else 1f,
+    animationSpec = if (pressed) tween(motion.durInstantMs) else motion.springSpec(),
+    label = "pasteScale",
+  )
+  val fill = when {
+    accent && pressed -> kb.tonePressed
+    accent -> kb.accentChipBg
+    pressed -> kb.fnPressed
+    else -> kb.pillFill
+  }
   val ink = if (accent) kb.accentChipInk else kb.text
   val border = if (accent) kb.accentChipBorder else kb.border
+  val shape = RoundedCornerShape(999.dp)
   Surface(
-    Modifier.padding(horizontal = 4.dp).height(30.dp).clickable(onClick = onPaste),
-    shape = RoundedCornerShape(999.dp),
+    Modifier
+      .padding(horizontal = 4.dp)
+      .height(30.dp)
+      .graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+      }
+      .clip(shape)
+      .clickable(interactionSource = interaction, indication = null, onClick = onPaste),
+    shape = shape,
     color = fill,
     contentColor = ink,
     border = BorderStroke(1.dp, border),
@@ -138,7 +167,7 @@ private fun PasteChip(clip: Clip, label: String, accent: Boolean, onPaste: () ->
   ) {
     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
       Text("$label  ", fontSize = 12.sp, color = if (accent) ink else kb.textSecondary)
-      Text(oneLine(clip.text), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(oneLine(clip.text), fontSize = 13.sp, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -201,9 +230,22 @@ internal fun PanelBar(panel: Panel, state: KeyboardState, actions: KeyboardActio
 @Composable
 private fun RecordingToggle(on: Boolean, onToggle: () -> Unit) {
   val kb = LocalKeyboardColors.current
+  val motion = YuerchuTheme.motion
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed) motion.pressScale else 1f,
+    animationSpec = if (pressed) tween(motion.durInstantMs) else motion.springSpec(),
+    label = "recordingScale",
+  )
   val fill by animateColorAsState(
-    if (on) kb.actionFill else kb.pillFill,
-    fastEffects(),
+    targetValue = when {
+      on && pressed -> kb.actionPressed
+      on -> kb.actionFill
+      pressed -> kb.fnPressed
+      else -> kb.pillFill
+    },
+    animationSpec = if (pressed) snap() else fastEffects(),
     label = "recording fill",
   )
   val ink by animateColorAsState(
@@ -211,16 +253,24 @@ private fun RecordingToggle(on: Boolean, onToggle: () -> Unit) {
     fastEffects(),
     label = "recording ink",
   )
+  val shape = RoundedCornerShape(999.dp)
   Surface(
-    Modifier.height(30.dp).clickable(onClick = onToggle),
-    shape = RoundedCornerShape(999.dp),
+    Modifier
+      .height(30.dp)
+      .graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+      }
+      .clip(shape)
+      .clickable(interactionSource = interaction, indication = null, onClick = onToggle),
+    shape = shape,
     color = fill,
     contentColor = ink,
     border = if (on) null else BorderStroke(1.dp, kb.border),
     shadowElevation = 0.dp,
   ) {
     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-      Text(if (on) "记录中" else "已暂停", fontSize = 12.sp)
+      Text(if (on) "记录中" else "已暂停", fontSize = 12.sp, color = ink)
     }
   }
 }
@@ -349,7 +399,7 @@ private fun PanelKey(
             tint = ink,
           )
         } else {
-          Text(label, fontSize = 15.sp, textAlign = TextAlign.Center)
+          Text(label, fontSize = 15.sp, color = ink, textAlign = TextAlign.Center)
         }
       }
     }
@@ -384,13 +434,17 @@ internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     items(state.clips, key = { it.text }) { clip ->
+      val interaction = remember { MutableInteractionSource() }
+      val pressed by interaction.collectIsPressedAsState()
+      val clipShape = RoundedCornerShape(14.dp)
       Surface(
         Modifier
           .animateItem(fadeInSpec = defaultEffects(), placementSpec = defaultSpatial(), fadeOutSpec = fastEffects())
           .fillMaxWidth()
-          .clickable { actions.onPasteClip(clip) },
-        shape = RoundedCornerShape(14.dp),
-        color = kb.charFill,
+          .clip(clipShape)
+          .clickable(interactionSource = interaction, indication = null) { actions.onPasteClip(clip) },
+        shape = clipShape,
+        color = if (pressed) kb.charPressed else kb.charFill,
         contentColor = kb.text,
         border = BorderStroke(1.dp, kb.border),
         shadowElevation = 0.dp,
@@ -400,6 +454,7 @@ internal fun ClipboardPanel(state: KeyboardState, actions: KeyboardActions) {
             clip.text,
             Modifier.weight(1f).padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             fontSize = 15.sp,
+            color = kb.text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
@@ -433,8 +488,6 @@ private fun CandidateGridBar(state: KeyboardState, actions: KeyboardActions) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
-      if (frame != null && frame.page > 0) BarButton("‹") { actions.onPage(forward = false) }
-      if (frame != null && frame.page + 1 < frame.pageCount) BarButton("›") { actions.onPage(forward = true) }
       BarButton(R.drawable.ime_collapse, "收起候选") { actions.onPanel(null) }
     }
     HorizontalDivider(thickness = 1.dp, color = kb.border)
@@ -467,20 +520,22 @@ internal fun CandidateGrid(state: KeyboardState, actions: KeyboardActions) {
       span = { _, c -> GridItemSpan(((c.text.length + 1) / 2).coerceIn(1, maxLineSpan)) },
     ) { index, candidate ->
       val highlighted = index == frame.highlight
+      val interaction = remember { MutableInteractionSource() }
+      val pressed by interaction.collectIsPressedAsState()
+      val cellShape = RoundedCornerShape(KEY_CORNER)
+      val bg = when {
+        highlighted -> kb.pillFill
+        pressed -> kb.fnFill
+        else -> Color.Transparent
+      }
       Box(
         Modifier
           .height(50.dp)
           .padding(3.dp)
-          .then(
-            if (highlighted) {
-              Modifier
-                .background(kb.pillFill, RoundedCornerShape(KEY_CORNER))
-                .border(1.dp, kb.border, RoundedCornerShape(KEY_CORNER))
-            } else {
-              Modifier
-            },
-          )
-          .clickable { actions.onChoose(index) },
+          .clip(cellShape)
+          .background(bg, cellShape)
+          .then(if (highlighted) Modifier.border(1.dp, kb.border, cellShape) else Modifier)
+          .clickable(interactionSource = interaction, indication = null) { actions.onChoose(index) },
         contentAlignment = Alignment.Center,
       ) {
         Text(
@@ -508,8 +563,15 @@ internal fun SymbolsPanel(actions: KeyboardActions) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp)) {
       SYMBOL_PAGES.forEachIndexed { i, p ->
         val selected = i == page
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val tabShape = RoundedCornerShape(KEY_CORNER)
         val fill by animateColorAsState(
-          if (selected) kb.charFill else Color.Transparent,
+          when {
+            selected -> kb.charFill
+            pressed -> kb.fnFill
+            else -> Color.Transparent
+          },
           fastEffects(),
           label = "tab fill",
         )
@@ -519,8 +581,12 @@ internal fun SymbolsPanel(actions: KeyboardActions) {
           label = "tab ink",
         )
         Surface(
-          Modifier.padding(end = 6.dp).height(30.dp).clickable { page = i },
-          shape = RoundedCornerShape(KEY_CORNER),
+          Modifier
+            .padding(end = 6.dp)
+            .height(30.dp)
+            .clip(tabShape)
+            .clickable(interactionSource = interaction, indication = null) { page = i },
+          shape = tabShape,
           color = fill,
           contentColor = ink,
           border = if (selected) BorderStroke(1.dp, kb.borderStrong) else null,
@@ -530,6 +596,7 @@ internal fun SymbolsPanel(actions: KeyboardActions) {
             Text(
               p.name,
               fontSize = 13.sp,
+              color = ink,
               fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             )
           }
@@ -555,8 +622,16 @@ internal fun SymbolsPanel(actions: KeyboardActions) {
         Modifier.fillMaxSize().padding(horizontal = 3.dp),
       ) {
         items(symbols.items) { symbol ->
+          val interaction = remember { MutableInteractionSource() }
+          val pressed by interaction.collectIsPressedAsState()
+          val cellShape = RoundedCornerShape(KEY_CORNER)
           Box(
-            Modifier.height(48.dp).clickable { actions.onKey(KeyAction.Text(symbol)) },
+            Modifier
+              .height(48.dp)
+              .padding(2.dp)
+              .clip(cellShape)
+              .background(if (pressed) kb.fnFill else Color.Transparent, cellShape)
+              .clickable(interactionSource = interaction, indication = null) { actions.onKey(KeyAction.Text(symbol)) },
             contentAlignment = Alignment.Center,
           ) {
             Text(symbol, fontSize = if (symbols.wide) 15.sp else 20.sp, maxLines = 1, color = kb.text)

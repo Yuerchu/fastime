@@ -66,9 +66,10 @@ pub struct ImeHost {
     last_flush: Instant,
 }
 
-/// Candidates in one frame on Android: the whole list in practice (a
-/// query keeps at most 200, a single syllable has well under a hundred).
-pub const TOUCH_PAGE_SIZE: usize = 100;
+/// Candidates in one frame on Android: matches the engine's 200-candidate cap
+/// so the touch bar and expanded grid always carry the complete list without
+/// desktop-style pagination arrows.
+pub const TOUCH_PAGE_SIZE: usize = 200;
 
 impl ImeHost {
     /// Opens the data directory `root` (the app's `dataDir/ime`), creating

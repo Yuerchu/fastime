@@ -117,10 +117,24 @@ fun YuerchuSettingsRow(
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = YuerchuTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (onClick != null && pressed) c.surfaceMuted else Color.Transparent,
+        animationSpec = YuerchuTheme.motion.fastTween(),
+        label = "rowBg",
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(rowBg)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = YuerchuSpace.s4, vertical = YuerchuSpace.s3),
     ) {
         Row(

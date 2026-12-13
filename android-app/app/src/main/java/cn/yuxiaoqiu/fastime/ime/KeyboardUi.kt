@@ -12,7 +12,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -20,6 +22,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -113,6 +117,7 @@ import cn.yuxiaoqiu.fastime.data.ThemeMode
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuColors
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuDarkColors
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuLightColors
+import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuNoIndication
 import cn.yuxiaoqiu.yuerchu.ui.theme.YuerchuTheme
 
 /** What the keyboard draws; written by the service, read by Compose. */
@@ -344,7 +349,12 @@ fun ImeTheme(
   }
   YuerchuTheme(darkTheme = dark, reducedMotion = appearance.reducedMotion) {
     MaterialTheme(colorScheme = materialColors) {
-      CompositionLocalProvider(LocalKeyboardColors provides kbColors, content = content)
+      CompositionLocalProvider(
+        LocalIndication provides YuerchuNoIndication,
+        LocalKeyboardColors provides kbColors,
+        LocalTextStyle provides YuerchuTheme.typography.body,
+        content = content,
+      )
     }
   }
 }
@@ -613,21 +623,23 @@ private fun RowScope.Candidates(frame: Frame, actions: KeyboardActions) {
   ) {
     itemsIndexed(frame.candidates) { index, candidate ->
       val highlighted = index == frame.highlight
+      val interaction = remember { MutableInteractionSource() }
+      val pressed by interaction.collectIsPressedAsState()
+      val bg = when {
+        highlighted -> kb.pillFill
+        pressed -> kb.fnFill
+        else -> Color.Transparent
+      }
+      val shape = RoundedCornerShape(KEY_CORNER)
       Box(
         Modifier
           .padding(horizontal = 2.dp, vertical = 4.dp)
           .fillMaxHeight()
           .widthIn(min = 38.dp)
-          .then(
-            if (highlighted) {
-              Modifier
-                .background(kb.pillFill, RoundedCornerShape(KEY_CORNER))
-                .border(1.dp, kb.border, RoundedCornerShape(KEY_CORNER))
-            } else {
-              Modifier
-            },
-          )
-          .clickable { actions.onChoose(index) }
+          .clip(shape)
+          .background(bg, shape)
+          .then(if (highlighted) Modifier.border(1.dp, kb.border, shape) else Modifier)
+          .clickable(interactionSource = interaction, indication = null) { actions.onChoose(index) }
           .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
       ) {
@@ -640,44 +652,60 @@ private fun RowScope.Candidates(frame: Frame, actions: KeyboardActions) {
       }
     }
   }
-  if (frame.page > 0) BarButton("‹") { actions.onPage(forward = false) }
-  if (frame.page + 1 < frame.pageCount) BarButton("›") { actions.onPage(forward = true) }
-  // The row scrolls; this opens the lot as a grid, which is where a word
-  // twelfth in line is found without swiping for it.
+  // The row scrolls across all candidates; this opens them as a grid.
   if (frame.candidates.size > 1) BarButton(R.drawable.ime_expand, "展开候选") { actions.onPanel(Panel.CANDIDATES) }
 }
 
-@Composable
-internal fun BarButton(label: String, onClick: () -> Unit) {
-  val kb = LocalKeyboardColors.current
-  Box(
-    Modifier.size(44.dp).clickable(onClick = onClick),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(label, fontSize = 22.sp, color = kb.textSecondary)
-  }
-}
-
-/** `active` switches the button to solid Ink (`ink` / `inkFg`) with fixed `10dp` corners. */
+/**
+ * Toolbar / bar icon button following Yuerchu UI: crisp `10dp` rounded inner
+ * pill (`34dp`) with subtle surface fill and `pressScale` on press, solid Ink
+ * when `active`, and zero Material Design ripple.
+ */
 @Composable
 internal fun BarButton(icon: Int, description: String, active: Boolean = false, onClick: () -> Unit) {
   val kb = LocalKeyboardColors.current
+  val motion = YuerchuTheme.motion
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
   val fill by animateColorAsState(
-    if (active) kb.actionFill else kb.actionFill.copy(alpha = 0f),
-    fastEffects(),
+    targetValue = when {
+      active && pressed -> kb.actionPressed
+      active -> kb.actionFill
+      pressed -> kb.fnFill
+      else -> Color.Transparent
+    },
+    animationSpec = if (pressed) snap() else fastEffects(),
     label = "toggle fill",
   )
   val tint by animateColorAsState(
-    if (active) kb.actionInk else kb.textSecondary,
-    fastEffects(),
+    targetValue = when {
+      active -> kb.actionInk
+      pressed -> kb.text
+      else -> kb.textSecondary
+    },
+    animationSpec = fastEffects(),
     label = "toggle ink",
   )
+  val scale by animateFloatAsState(
+    targetValue = if (pressed) motion.pressScale else 1f,
+    animationSpec = if (pressed) tween(motion.durInstantMs) else motion.springSpec(),
+    label = "toggle scale",
+  )
   Box(
-    Modifier.size(44.dp).clickable(onClick = onClick),
+    Modifier
+      .size(44.dp)
+      .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
     Box(
-      Modifier.size(34.dp).background(fill, RoundedCornerShape(KEY_CORNER)),
+      Modifier
+        .size(34.dp)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
+        .clip(RoundedCornerShape(KEY_CORNER))
+        .background(fill, RoundedCornerShape(KEY_CORNER)),
       contentAlignment = Alignment.Center,
     ) {
       Icon(
@@ -1072,6 +1100,7 @@ private fun KeyBody(
             is KeyFace.Label -> Text(
               shown.text,
               fontSize = if (shown.text.length > 2) 15.sp else if (shown.text.length == 2) 19.sp else 22.sp,
+              color = ink,
               textAlign = TextAlign.Center,
             )
           }
@@ -1133,7 +1162,7 @@ private fun PreviewOverlay(preview: KeyPreview) {
     shadowElevation = 3.dp,
   ) {
     Box(Modifier.padding(bottom = 18.dp), contentAlignment = Alignment.Center) {
-      Text(preview.label, fontSize = if (preview.label.length > 2) 20.sp else 28.sp)
+      Text(preview.label, fontSize = if (preview.label.length > 2) 20.sp else 28.sp, color = kb.text)
     }
   }
 }
