@@ -73,11 +73,20 @@ jobs:
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
+          # The ubuntu runner ships the Android SDK; setup-android@v3 fails on
+          # the removed `tools` package, so drive the preinstalled sdkmanager.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager_bin="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager_bin" ]; then
+            sdkmanager_bin="$(find "$sdk" -path '*/bin/sdkmanager' -type f | sort | tail -n 1)"
+            echo "$(dirname "$sdkmanager_bin")" >> "$GITHUB_PATH"
+          fi
+          yes | "$sdkmanager_bin" --licenses > /dev/null || true
+          "$sdkmanager_bin" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
       - name: Resolve version
         id: version
         run: |
