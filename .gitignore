@@ -10,3 +10,7 @@ android-app/app/build/
 android-app/yuerchu-ui-compose/build/
 android-app/local.properties
 android-app/app/src/main/jniLibs/
+/dist/
+*.jks
+*.keystore
+*.b64
